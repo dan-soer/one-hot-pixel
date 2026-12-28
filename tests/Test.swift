@@ -1,0 +1,61 @@
+// Only in the test build: lets tests/ui.js drive the real window with real mouse and key events.
+import Cocoa
+import WebKit
+
+/// Behaves as if it were in front, so the tests run behind your own windows and nothing you do disturbs them.
+final class TestWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
+enum Test {
+    static let env = ProcessInfo.processInfo.environment
+    static var files: [URL]? { env["DB_FILES"].map { $0.split(separator: ":").map { URL(fileURLWithPath: String($0)) } } }
+    static var saveTo: URL? { env["DB_OUT"].map { URL(fileURLWithPath: $0) } }
+    static func run(_ h: Host) {
+        guard let p = env["DB_TEST"], let js = try? String(contentsOfFile: p, encoding: .utf8) else { return }
+        // the real mouse must not join in: a small move between press and release would turn a click into a drag
+        NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .scrollWheel, .mouseEntered, .mouseExited]) { _ in nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 75) { print("FAIL timeout"); exit(2) }
+        h.web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+            if case .failure(let e) = r { print("FAIL \((e as NSError).userInfo)"); exit(1) }
+            exit(0)
+        }
+    }
+    static func message(_ h: Host, _ what: String, _ q: [String: Any], _ reply: @escaping (Any?, String?) -> Void) -> Bool {
+        let w = h.window!, now = ProcessInfo.processInfo.systemUptime
+        func at() -> NSPoint { NSPoint(x: q["x"] as! Double, y: Double(h.web.bounds.height) - (q["y"] as! Double)) }
+        switch what {
+        case "log": print(q["text"] as? String ?? ""); fflush(stdout)
+        case "size": w.setContentSize(NSSize(width: q["w"] as! Double, height: q["h"] as! Double))
+        case "mouse":
+            let t: NSEvent.EventType = ["down": .leftMouseDown, "up": .leftMouseUp, "drag": .leftMouseDragged][q["type"] as! String]!
+            let e = NSEvent.mouseEvent(with: t, location: at(), modifierFlags: [], timestamp: now, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1)!
+            switch t { case .leftMouseDown: h.web.mouseDown(with: e); case .leftMouseUp: h.web.mouseUp(with: e); default: h.web.mouseDragged(with: e) }
+        case "wheel":
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(q["dy"] as! Double), wheel2: 0, wheel3: 0)!
+            let s = w.convertPoint(toScreen: at()); e.location = CGPoint(x: s.x, y: NSScreen.screens[0].frame.height - s.y)
+            if let n = NSEvent(cgEvent: e) { h.web.scrollWheel(with: n) }
+        case "key": // through the menu first, exactly like a key press
+            var f: NSEvent.ModifierFlags = []; if q["cmd"] as? Bool == true { f.insert(.command) }; if q["shift"] as? Bool == true { f.insert(.shift) }
+            let c = q["key"] as! String
+            for t in [NSEvent.EventType.keyDown, .keyUp] {
+                let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: f, timestamp: now, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: UInt16(q["code"] as? Int ?? 0))!
+                if t == .keyUp || !NSApp.mainMenu!.performKeyEquivalent(with: e) { w.sendEvent(e) }
+            }
+        case "finder": h.application(NSApp, open: Test.files ?? [])
+        case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0)] as [Any] }, nil); return true
+        case "shot":
+            h.web.takeSnapshot(with: nil) { im, _ in
+                if let t = im?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) {
+                    try? p.write(to: saveTo!.appendingPathComponent((q["name"] as! String) + ".png"))
+                }
+                reply(true, nil)
+            }
+            return true
+        default: return false
+        }
+        reply(true, nil)
+        return true
+    }
+}

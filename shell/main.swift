@@ -1,0 +1,321 @@
+// The Mac side of databand2001.00: window, menus, dialogs and files.
+// The interface in ui/ is served from the private address databand://app/ and
+// talks to this file through one message handler. Nothing here touches the network.
+import Cocoa
+import UniformTypeIdentifiers
+import WebKit
+
+let appName = "databand2001.00"
+
+final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation,
+                  WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+    var window: NSWindow!
+    var web: WKWebView!
+    let ui = Bundle.main.resourceURL!.appendingPathComponent("ui").standardizedFileURL
+    var readable: [String: URL] = [:]      // files the person chose to open
+    var writable: [String: URL] = [:]      // places the person chose to save to
+    var live = Set<ObjectIdentifier>()     // requests WebKit has not cancelled
+    var ready = false
+    var waiting: [URL] = []
+    var page: [String: Any] = [:]          // what the page last reported: edited, undo, redo, theme
+
+    // MARK: start
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(self, forURLScheme: "databand")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
+        let theme = UserDefaults.standard.string(forKey: "Theme") == "light" ? "light" : "dark"
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.startTheme='\(theme)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
+        web = WKWebView(frame: frame, configuration: config)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = false
+        web.underPageBackgroundColor = theme == "light" ? .white : .black
+        #if TESTING
+        let Window = TestWindow.self
+        web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+        #else
+        let Window = NSWindow.self
+        #endif
+        window = Window.init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                             backing: .buffered, defer: false)
+        window.title = appName
+        window.contentMinSize = NSSize(width: 960, height: 600)
+        window.contentView = web
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.appearance = NSAppearance(named: theme == "light" ? .aqua : .darkAqua)
+        window.center()
+        #if !TESTING
+        window.setFrameAutosaveName("Workbench")
+        #endif
+        NSApp.mainMenu = makeMenu()
+        web.load(URLRequest(url: URL(string: "databand://app/index.html")!))
+        window.makeFirstResponder(web)
+        #if TESTING
+        window.orderBack(nil)
+        #else
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        #endif
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
+    func windowShouldClose(_ w: NSWindow) -> Bool { mayDiscard() }
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply { mayDiscard() ? .terminateNow : .terminateCancel }
+
+    private var discardAgreed = false
+    func mayDiscard() -> Bool {
+        #if TESTING
+        return true
+        #else
+        guard !discardAgreed, page["edited"] as? Bool == true else { return true }
+        let a = NSAlert()
+        a.messageText = "Quit without keeping this camera?"
+        a.informativeText = "This build cannot save projects yet. Your camera and its variants will be lost. Exported pictures and device files stay."
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: "Quit").hasDestructiveAction = true
+        discardAgreed = a.runModal() == .alertSecondButtonReturn
+        return discardAgreed
+        #endif
+    }
+
+    // Finder: "Open With", or files dropped on the Dock icon
+    func application(_ a: NSApplication, open urls: [URL]) {
+        if ready { hand(urls) } else { waiting += urls }
+    }
+    func hand(_ urls: [URL]) {
+        let list = describe(urls)
+        if !list.isEmpty { call("opened", ["files": list]) }
+    }
+
+    // MARK: files
+
+    /// Folders are replaced by the pictures directly inside them.
+    func describe(_ urls: [URL]) -> [[String: String]] {
+        var out: [[String: String]] = []
+        for u in urls {
+            var files = [u]
+            if (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                let inside = (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: [.contentTypeKey], options: .skipsHiddenFiles)) ?? []
+                files = inside.filter { (try? $0.resourceValues(forKeys: [.contentTypeKey]))?.contentType?.conforms(to: .image) == true }
+                    .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            }
+            for f in files {
+                let id = UUID().uuidString
+                readable[id] = f
+                out.append(["id": id, "name": f.lastPathComponent])
+            }
+        }
+        return out
+    }
+
+    func chooseFiles(_ kind: String, _ done: @escaping ([[String: String]]) -> Void) {
+        #if TESTING
+        if let p = Test.files { done(describe(p)); return }
+        #endif
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        if kind == "device" {
+            p.message = "Open a device file"
+            p.allowedContentTypes = [.json] + [UTType(filenameExtension: "dbdevice")].compactMap { $0 }
+        } else {
+            p.message = "Open pictures or a folder of pictures"
+            p.allowedContentTypes = [.image]
+            p.canChooseDirectories = true
+            p.allowsMultipleSelection = true
+        }
+        p.beginSheetModal(for: window) { r in done(r == .OK ? self.describe(p.urls) : []) }
+    }
+
+    func chooseTarget(_ name: String, _ done: @escaping (Any?) -> Void) {
+        let finish = { (u: URL) in
+            let id = UUID().uuidString
+            self.writable[id] = u
+            done(["id": id, "name": u.lastPathComponent])
+        }
+        #if TESTING
+        if let u = Test.saveTo { finish(u.appendingPathComponent(name)); return }
+        #endif
+        let p = NSSavePanel()
+        p.canCreateDirectories = true
+        p.isExtensionHidden = false
+        p.nameFieldStringValue = name.replacingOccurrences(of: "/", with: "-")
+        if let t = UTType(filenameExtension: (name as NSString).pathExtension) { p.allowedContentTypes = [t] }
+        p.beginSheetModal(for: window) { r in
+            if r == .OK, let u = p.url { finish(u) } else { done(NSNull()) }
+        }
+    }
+
+    // MARK: the private address
+
+    func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
+        let key = ObjectIdentifier(task)
+        live.insert(key)
+        let req = task.request, parts = req.url!.pathComponents.filter { $0 != "/" }
+        if parts.first == "write", parts.count == 2 {
+            let target = writable.removeValue(forKey: parts[1]), body = Host.body(of: req)
+            background(task, key) {
+                guard let target else { return (404, "text/plain", Data()) }
+                do { try body.write(to: target, options: .atomic); return (200, "text/plain", Data()) }
+                catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
+        let url: URL?
+        if parts.first == "file", parts.count == 2 { url = readable[parts[1]] }
+        else {
+            let u = ui.appendingPathComponent(parts.joined(separator: "/")).standardizedFileURL
+            url = u.path.hasPrefix(ui.path + "/") ? u : nil
+        }
+        background(task, key) {
+            guard let url else { return (404, "text/plain", Data()) }
+            do { return (200, Host.mime(url), try Data(contentsOf: url, options: .mappedIfSafe)) }
+            catch { return (404, "text/plain", Data(error.localizedDescription.utf8)) }
+        }
+    }
+    func webView(_ w: WKWebView, stop task: WKURLSchemeTask) { live.remove(ObjectIdentifier(task)) }
+
+    private func background(_ task: WKURLSchemeTask, _ key: ObjectIdentifier, _ work: @escaping () -> (Int, String, Data)) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let (status, mime, data) = work()
+            DispatchQueue.main.async {
+                guard self.live.remove(key) != nil else { return }
+                let head = ["Content-Type": mime, "Content-Length": String(data.count), "Cache-Control": "no-store",
+                            "X-Content-Type-Options": "nosniff"]
+                task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: head)!)
+                task.didReceive(data)
+                task.didFinish()
+            }
+        }
+    }
+    static func body(of r: URLRequest) -> Data {
+        if let b = r.httpBody { return b }
+        guard let s = r.httpBodyStream else { return Data() }
+        s.open(); defer { s.close() }
+        var out = Data(), buf = [UInt8](repeating: 0, count: 1 << 20)
+        while true { let n = s.read(&buf, maxLength: buf.count); if n <= 0 { break }; out.append(buf, count: n) }
+        return out
+    }
+    static func mime(_ u: URL) -> String {
+        switch u.pathExtension.lowercased() {
+        case "html": return "text/html; charset=utf-8"
+        case "js": return "text/javascript; charset=utf-8"
+        case "css": return "text/css; charset=utf-8"
+        default: return UTType(filenameExtension: u.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        }
+    }
+
+    // MARK: messages from the page
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, let q = m.body as? [String: Any], let what = q["do"] as? String else { reply(nil, "Unknown message"); return }
+        switch what {
+        case "open": chooseFiles(q["kind"] as? String ?? "") { reply($0, nil) }
+        case "save": chooseTarget(q["name"] as? String ?? "databand") { reply($0, nil) }
+        case "state":
+            page = q
+            window.isDocumentEdited = q["edited"] as? Bool == true
+            if let t = q["theme"] as? String {
+                window.appearance = NSAppearance(named: t == "light" ? .aqua : .darkAqua)
+                web.underPageBackgroundColor = t == "light" ? .white : .black
+                #if !TESTING
+                UserDefaults.standard.set(t, forKey: "Theme")
+                #endif
+            }
+            reply(nil, nil)
+        case "ready":
+            ready = true
+            reply(nil, nil)
+            if !waiting.isEmpty { hand(waiting); waiting = [] }
+            #if TESTING
+            Test.run(self)
+            #endif
+        default:
+            #if TESTING
+            if Test.message(self, what, q, reply) { return }
+            #endif
+            reply(nil, "Unknown message")
+        }
+    }
+    func call(_ command: String, _ args: [String: Any] = [:]) {
+        web.callAsyncJavaScript("return window.fromMac(command, args)", arguments: ["command": command, "args": args], in: nil, in: .page)
+    }
+
+    // MARK: staying inside the app
+
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(a.request.url?.scheme == "databand" ? .allow : .cancel)
+    }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { failed(e.localizedDescription) }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { failed(e.localizedDescription) }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        ready = false
+        page = [:]
+        failed("The workbench stopped working and has to start again. This can happen when memory runs out.")
+        w.load(URLRequest(url: URL(string: "databand://app/index.html")!))
+    }
+    func failed(_ why: String) {
+        #if TESTING
+        print("FAILED \(why)"); exit(3)
+        #else
+        let a = NSAlert(); a.alertStyle = .warning; a.messageText = appName; a.informativeText = why; a.runModal()
+        #endif
+    }
+
+    // MARK: menus
+
+    @objc func menuCommand(_ i: NSMenuItem) { if let c = i.representedObject as? String { call(c) } }
+    func validateMenuItem(_ i: NSMenuItem) -> Bool {
+        guard let c = i.representedObject as? String else { return true }
+        guard ready, window.attachedSheet == nil else { return false }
+        switch c {
+        case "undo": return page["undo"] as? Bool ?? false
+        case "redo": return page["redo"] as? Bool ?? false
+        case "light", "dark": i.state = page["theme"] as? String == c ? .on : .off; return true
+        default: return true
+        }
+    }
+    func makeMenu() -> NSMenu {
+        let bar = NSMenu()
+        func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let m = NSMenu(title: title), top = NSMenuItem()
+            items.forEach(m.addItem); top.submenu = m; bar.addItem(top); return m
+        }
+        func page(_ t: String, _ c: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: #selector(menuCommand(_:)), keyEquivalent: key)
+            i.target = self; i.representedObject = c; i.keyEquivalentModifierMask = mods; return i
+        }
+        func sys(_ t: String, _ s: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: Selector((s)), keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
+        }
+        _ = menu(appName, [sys("About \(appName)", "orderFrontStandardAboutPanel:"), .separator(),
+            sys("Hide \(appName)", "hide:", "h"), sys("Hide Others", "hideOtherApplications:", "h", [.command, .option]), sys("Show All", "unhideAllApplications:"),
+            .separator(), sys("Quit \(appName)", "terminate:", "q")])
+        _ = menu("File", [page("Open Pictures…", "open", "o"), page("Open Device…", "openDevice", "O"), .separator(),
+            page("Save Camera as Device…", "saveDevice", "d"), page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
+        _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
+            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), sys("Select All", "selectAll:", "a")])
+        _ = menu("View", [page("Whole Bench", "home", "0"), page("Lean In", "zoomIn", "+"), page("Lean Back", "zoomOut", "-"), .separator(),
+            page("Enlarge Picture", "big"), .separator(), page("Light", "light"), page("Dark", "dark"), .separator(),
+            sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
+        NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
+        NSApp.helpMenu = menu("Help", [page("Signs and Hands", "help", "?")])
+        return bar
+    }
+}
+
+let app = NSApplication.shared
+#if TESTING
+app.setActivationPolicy(.accessory)
+#else
+app.setActivationPolicy(.regular)
+#endif
+let host = Host()
+app.delegate = host
+app.run()

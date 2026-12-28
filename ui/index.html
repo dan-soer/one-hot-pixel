@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>databand2001.00</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src databand:; style-src databand: 'unsafe-inline'; img-src databand: blob: data:; connect-src databand:; worker-src databand:"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header id="top">
+ <span class="logo"><img class="onDark" src="assets/logo-dark.png" alt="databand"><img class="onLight" src="assets/logo-light.png" alt="databand"></span>
+ <div class="proj"><b id="projSub"></b><span id="projName"></span></div>
+ <span class="grow"></span>
+ <button id="themeBtn" class="ic"></button>
+ <button id="openPhoto" title="Open pictures (⌘O)">Open</button>
+ <button id="saveDev" title="Fold this camera into one part you can pass on">Save device</button>
+ <button id="exportBtn" class="solid" title="Save what the monitor shows as PNG (⌘E)">Export</button>
+</header>
+<main id="main">
+ <section id="left" aria-label="Workbench">
+  <div id="benchBar">
+   <button id="undo" class="ic" title="Step back (⌘Z)" aria-label="Step back"></button><button id="redo" class="ic" title="Step forward (⇧⌘Z)" aria-label="Step forward"></button>
+   <button id="rollAll" class="ic" title="Roll all damage. It stays close to where you hit it" aria-label="Roll all damage"></button>
+   <button id="tidy" title="Put all cables back into the usual order" hidden>Restore order</button>
+   <button id="cutter" class="ic" title="Cutter: slice several cables in one go (C)" aria-label="Cutter" aria-pressed="false"></button>
+   <span class="grow"></span>
+   <div id="zoom" role="group" aria-label="Zoom"><button id="zOut" class="ic" title="Lean back (−)" aria-label="Zoom out"></button><button id="zHome" class="ic" title="Whole bench (0 or Escape)" aria-label="Whole bench"></button><button id="zIn" class="ic" title="Lean in (+)" aria-label="Zoom in"></button></div>
+   <button id="help" class="ic" title="Signs and hands (?)" aria-label="Signs and hands" aria-expanded="false"></button>
+  </div>
+  <div id="bench"><svg id="cables"><g id="wires"></g></svg><div id="cards"></div><div id="hands" hidden role="group" aria-label="Tools for the part in front of you"></div><div id="legend" hidden role="region" aria-label="Signs and hands"></div></div>
+  <div id="shelf"><div id="shelfTabs" role="tablist"></div><div id="shelfRow"></div></div>
+ </section>
+ <section id="monitor" aria-label="Monitor">
+  <div id="monBar"><div class="seg" id="views" role="tablist"><button data-view="image">Image</button><button data-view="compare">Compare</button><button data-view="damage">Damage</button><button data-view="hex">Bytes</button></div><span class="grow"></span><select id="cmpWith" aria-label="Compare with" hidden></select><button id="shutter" title="Expose again: live defects turn out differently" hidden><i></i><span>Expose again</span></button><button id="histBtn" class="ic" title="Histogram" aria-label="Histogram" aria-pressed="false"></button><button id="bigBtn" class="ic" title="Enlarge picture (F)" aria-label="Enlarge picture" aria-pressed="false"></button></div>
+  <div id="stage"><div id="frame"><canvas id="pic"></canvas><canvas id="picB" hidden></canvas><div id="wipe" hidden role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="tagL" hidden></span><span class="tagR" hidden></span><div id="hatch" hidden></div></div><canvas id="hist" width="256" height="70" hidden></canvas><div id="hexView" hidden></div><div id="fault" role="alert" hidden></div><div id="busy" hidden></div></div>
+  <div id="transport"></div>
+  <div id="tree" role="group" aria-label="Variants"><div id="treeIn"></div></div>
+ </section>
+</main>
+<div id="ghost" hidden></div><div id="toast" role="status" hidden></div>
+<div id="modal" hidden></div>
+<script src="native.js"></script><script src="engine.js"></script><script src="jpeg-encoder.js"></script><script src="scene.js"></script><script src="signals.js"></script><script src="pipeline.js"></script><script src="parts.js"></script><script src="open.js"></script><script src="app.js"></script><script src="variants.js"></script><script src="main.js"></script>
+</body></html>
