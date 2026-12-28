@@ -1,0 +1,25 @@
+/* colours of the damage. On the sensor the ground is always the yellow print, so pit and lit edge are fixed there */
+.d-ink{fill:var(--k)}.d-pit,.d-lit,.d-red,.d-core,.d-char,.d-gap,.d-chip,.d-blank,.d-hole,.d-sol{stroke:none}
+.d-pit{fill:#111}.d-lit{fill:#fff}.d-red,.d-core,.d-redc{fill:var(--r)}.d-ol{stroke:#111;stroke-width:1.2;stroke-linejoin:round}
+
+.d-curl{fill:#fff;stroke:#111;stroke-width:1.300;stroke-linejoin:round}.d-redl,.d-ember,.d-edge,.d-scuff,.d-gh,.d-arc,.d-bed,.d-swarf,.d-tongue{fill:none;stroke-linecap:round;stroke-linejoin:round}.d-redl{stroke:var(--r);stroke-width:2}.d-redl.d-fat{stroke-width:5}
+.d-col{fill:none;stroke:#111;stroke-width:1.500;opacity:.5}
+.d-hit{fill:none;stroke:transparent;stroke-width:16;stroke-linejoin:round;stroke-linecap:round}
+/* everywhere else the ground is paper */
+.d-gap{fill:var(--p)}.d-edge{stroke:var(--k);stroke-width:1.600}.d-chip{fill:var(--p);stroke:var(--k);stroke-width:1.200;stroke-linejoin:round}.d-sol{fill:var(--k);stroke:var(--p);stroke-width:2}.d-tongue{fill:var(--p);stroke:var(--k);stroke-width:1.600}
+.d-w0,.d-w1{fill:none;stroke-linecap:round;stroke-linejoin:round}.d-w0{stroke:var(--p);stroke-width:9}.d-w1{stroke:var(--r);stroke-width:3.600}
+.d-bed{stroke:var(--k);stroke-width:1.300;stroke-dasharray:2 5}.d-gh{stroke:var(--k);stroke-width:1.300;opacity:.6}.d-arc{stroke:var(--k);stroke-width:1.500}
+.d-yel{fill:var(--y)}.d-crk{fill:none;stroke:var(--k);stroke-width:1.100;stroke-linecap:round;stroke-linejoin:round}.d-hole2{fill:var(--p);stroke:var(--k);stroke-width:1.100;stroke-linejoin:round}.d-burr{fill:var(--k)}.d-hole{fill:var(--p)}.d-scuff{stroke:var(--r);stroke-width:1.700}.d-scuff.d-fat{stroke-width:4}.d-blank{fill:var(--k)}.d-bedf{fill:none;stroke:var(--k);stroke-width:1.300;stroke-dasharray:2 4}.d-scrap{fill:var(--k)}
+
+.d-str0,.d-str1,.d-face{fill:none;stroke-linecap:round}.d-str0{stroke:var(--k);stroke-width:calc(3.6px*var(--q,1))}.d-str1{stroke:var(--r);stroke-width:calc(1.8px*var(--q,1))}.d-face{stroke:var(--k);stroke-width:calc(2.4px*var(--q,1))}[data-theme=dark] .d-str0{stroke:#000}
+/* live: trembles; standing still it still shows as a double image */
+@keyframes d-tr{0%,100%{transform:translate(0,0)}25%{transform:translate(1.4px,-2.6px)}50%{transform:translate(-1px,2px)}75%{transform:translate(1.6px,1px)}}
+.d-tr{animation:d-tr .34s steps(4) infinite}.d-tr2{animation-duration:.47s;animation-direction:reverse}@media(prefers-reduced-motion:reduce){.d-tr{animation:none}}
+/* a changed number or byte: a label stuck over the old one, slightly crooked. CSS only, so it works while dragging */
+.num .stick{display:none}.num.re .stick{display:inline}.num.re rect:first-child{fill:var(--k);stroke:var(--p);stroke-width:1.500}.num.re .t{fill:var(--p);font-weight:600}.num.re{transform-box:fill-box;transform-origin:50% 50%;transform:rotate(-3deg)}.num.re:nth-of-type(3n){transform:rotate(2.5deg)}.num.re:nth-of-type(3n+1){transform:rotate(-1.500deg)}.num.re .lvl{opacity:.45}.stick{fill:var(--r);pointer-events:none}
+/* the marked part itself keeps its ink outline */
+.zone.isb>.zbox{stroke:var(--k);stroke-width:1.500}.k-bad,.k-wear,.k-leak,.k-erase{stroke:var(--k);stroke-width:.8}.k-erase{fill:var(--k)}.bit.cut .trc{stroke:var(--k)}.bit.loose .trc{stroke-dasharray:none}.bw.loose .w{stroke-dasharray:none}.clu.re rect{stroke:var(--k);stroke-width:1.500}.gone>rect{stroke:none;fill:none}
+/* far: shapes scale with the card, lines keep their weight on screen */
+.art .d-redl{stroke-width:calc(1.5px*var(--z,1))}.art .d-edge,.art .d-crk,.art .d-gh,.art .d-arc{stroke-width:calc(.9px*var(--z,1))}.art .art .d-w0{stroke-width:calc(4px*var(--z,1))}.art .d-w1{stroke-width:calc(1.8px*var(--z,1))}.art .d-sol{stroke-width:calc(.8px*var(--z,1))}.art .d-ol,.art .d-curl{stroke-width:calc(.8px*var(--z,1))}.art .art .art .art .d-scuff{stroke-width:calc(1.200px*var(--z,1))}
+
+.art .d-fat2{stroke-width:calc(3.200px*var(--z,1))}
