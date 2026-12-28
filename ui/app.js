@@ -2,20 +2,19 @@
 const $=id=>document.getElementById(id),clone=o=>JSON.parse(JSON.stringify(o)),rint=()=>Math.floor(Math.random()*2147483647),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let S=null,uid=1,media=[],V=null;
-const ui={open:null,view:'image',tool:'needle',shelf:'camera',shelfUp:false,frame:0,playing:false,wipe:.5,cmp:'orig',hexAt:0,sel:null,devices:[],nextDev:1};
+const ui={open:null,view:'image',tool:'needle',dmg:'A',shelf:'camera',shelfUp:false,frame:0,playing:false,wipe:.5,cmp:'orig',hexAt:0,sel:null,devices:[],nextDev:1};
 const node=id=>S.nodes.find(n=>n.id===id),def=n=>PARTS[n.type],curMedia=()=>media.find(m=>m.id===S.file)||media[0];
 const isI=Sig.isI,cams=()=>S.nodes.filter(n=>!isI(n)),insts=()=>S.nodes.filter(isI);
 const nameOf=n=>{if(!n)return 'nothing';if(n.type==='device')return n.dev.name;const l=isI(n)?S.nodes.filter(k=>k.type===n.type):[],i=l.indexOf(n);return def(n).name+(l.length>1&&i>0?' '+(i+1):'');};
-/* control sockets: on a part they sit along the top edge, on an instrument down the left side */
+/* control sockets sit on the drawing, where the signal acts: parts.js says where */
 const socksOf=n=>isI(n)?Sig.TYPES[n.type]:PARTS[n.type].sockets||[],portName=p=>PORT[p]||p;
-const sockF=(n,p)=>{const l=socksOf(n);return (l.indexOf(p)+1)/(l.length+1)*(!isI(n)&&PARTS[n.type].b?.72:1);};
 const waveOf=id=>S&&node(id)?Sig.tables(S,ui.frame,curMedia().fps||12)[id]:null;
 const rankOf=n=>Pipe.RANK[n.type];
 function newNode(type,extra){const d=PARTS[type],n={id:'n'+(uid++),type,p:{seed:0}};if(d.dials){n.p.d={};d.dials.forEach(k=>n.p.d[k[0]]=k[4]);}if(d.sel){n.p.d=n.p.d||{};n.p.d[d.sel[0]]=1;}if(d.opts)n.p[d.opts[0]]=d.opts[1][0];return Object.assign(n,extra);}
 function emptyState(file){const a=newNode('in'),b=newNode('out');return {file,exp:1,nodes:[a,b],edges:[{id:'e'+(uid++),from:a.id,to:b.id,port:0}],patch:[]};}
 
 /* ---------- counting damage: burned in vs. live ---------- */
-function damage(n){const p=n.p;let b=0,l=0;(p.marks||[]).forEach(()=>b++);Object.values(p.z||{}).forEach(v=>b+=v);Object.values(p.live||{}).forEach(v=>l+=v?1:0);if(p.wires){p.wires.cut.forEach(c=>{if(c===1)b++;if(c===2)l++;});p.wires.routes.forEach((r,i)=>{if(r!==[0,1,2,4][i])b++;});}if(p.lines)b+=p.lines.cut.length+p.lines.short.length;l+=(p.loose||[]).length;b+=(p.links||[]).length+(p.drop||[]).length+(p.patches||[]).length+(p.quant||[]).filter(v=>v!=null).length+(p.matrix||[]).filter(v=>v!=null).length;
+function damage(n){const p=n.p;let b=0,l=0;(p.marks||[]).forEach(()=>b++);Object.values(p.z||{}).forEach(v=>b+=v);Object.values(p.live||{}).forEach(v=>l+=v?1:0);if(p.wires){p.wires.cut.forEach(c=>{if(c===1)b++;if(c===2)l++;});p.wires.routes.forEach((r,i)=>{if(r!==WIRED[i])b++;});}if(p.lines)b+=p.lines.cut.length+p.lines.short.length;l+=(p.loose||[]).length;b+=(p.links||[]).length+(p.drop||[]).length+(p.patches||[]).length+(p.quant||[]).filter(v=>v!=null).length+(p.matrix||[]).filter(v=>v!=null).length;
  if(n.type==='device'){n.dev.nodes.forEach(k=>{const d=damage(k);b+=d.b;l+=d.l;});}
  return {b,l};}
 const canRoll=n=>!!((n.p.marks||[]).length||Object.values(n.p.z||{}).some(Boolean)||(n.p.lines&&n.p.lines.short.length));
@@ -50,7 +49,7 @@ function roll(id){const list=id?[node(id)]:S.nodes.filter(canRoll);list.filter(c
 
 /* ---------- bench layout: reading order, no scrolling, parts shrink as the camera grows ----------
    Instruments stand in a rack along the back of the bench, the camera lies in front of them. Control
-   cables come down from the back into the top edge of a part; the picture runs left to right. */
+   cables come down from the back and across the part to the spot they work on; the picture runs left to right. */
 let L={pos:{},aw:0};
 function layout(){
  const el=$('bench'),W=el.clientWidth,H=el.clientHeight,I=insts(),P=cams(),ghost=P.length===2;if(ghost)P.splice(1,0,{id:'ghost'});
@@ -66,54 +65,56 @@ function layout(){
  const shift=rP===1&&rI===1?((cols-np)%2?cw/2:0):0,slots=[];for(let r=0;r<rI;r++)for(let c=0;c<cols;c++)if(X(c,shift)+aw/2<W)slots.push({c,r});
  I.forEach((n,i)=>{const wx=(n.at??(i+.5)/Math.max(3,ni))*W,wr=Math.min(rI-1,n.ar??0);let b=0,bd=1e9;slots.forEach((q,j)=>{const d=Math.abs(X(q.c,shift)-wx)+Math.abs(q.r-wr)*cw*1.5;if(d<bd-.5){bd=d;b=j;}});const q=slots.splice(b,1)[0]||{c:0,r:0};put(n.id,q.c,q.r,shift);});
  L={tight,pos,aw,ah,cw,rI,rows,cols,rowTop,rowEnd,W,H};return L;}
-const jack=(id,k,port)=>{const p=L.pos[id];if(k==='ctl'){const n=node(id),f=sockF(n,port);return isI(n)?{x:p.x-L.aw/2-5,y:p.y-L.ah/2+L.ah*f}:{x:p.x-L.aw/2+L.aw*f,y:p.y-L.ah/2-5};}return k==='out'||k==='cout'?{x:p.x+L.aw/2+5,y:p.y}:k==='b'?{x:p.x+L.aw*.38,y:p.y-L.ah/2-5}:{x:p.x-L.aw/2-5,y:p.y};};
+const jack=(id,k,port)=>{const p=L.pos[id];if(k==='ctl')return onPart(p,socket(node(id),port).at);return k==='out'||k==='cout'?{x:p.x+L.aw/2+5,y:p.y}:k==='b'?{x:p.x+L.aw*.38,y:p.y-L.ah/2-5}:{x:p.x-L.aw/2-5,y:p.y};};
+/* a spot on the near drawing, on the bench */
+const onPart=(p,[x,y])=>({x:p.x+(x/600-.5)*L.aw,y:p.y+((y+18)/400-.5)*L.ah});
 
 /* ---------- the camera over the bench ----------
    layout() gives bench coordinates: the whole camera, unscaled. screen = bench * k + (x, y).
    Cables scale with the bench; names and controls keep a readable size. */
 const HOME={x:0,y:0,k:1},home=()=>HOME;let cam={...HOME},flight=null,settleT,camT=0;
-const zoomed=()=>cam.k>1.02||Math.abs(cam.x)+Math.abs(cam.y)>2,NEAR=300,wires=()=>$('wires');
+const zoomed=()=>cam.k>1.02||Math.abs(cam.x)+Math.abs(cam.y)>2,NEAR=300,wires=()=>$('wires'),tails=()=>$('tails');
 const kMax=()=>Math.max(8,2600/L.aw);
 function clampCam(c){c.k=clamp(c.k,1,kMax());const u=.3+.2*Math.min(1,c.k-1),m=L.W*u,v=L.H*u;c.x=clamp(c.x,L.W-L.W*c.k-m,m);c.y=clamp(c.y,L.H-L.H*c.k-v,v);return c;}
-/* where the camera stands when a part is in hand: as large as fits between its name and its tools */
-function framing(){const n=ui.open&&node(ui.open),p=n&&L.pos[n.id];if(!p)return HOME;const P=$('plate'),D=$('dock'),w=$('hands').querySelector('.how'),top=8+(P?P.offsetHeight:0)+(w?w.offsetHeight+6:0)+(socksOf(n).length&&!isI(n)||def(n).b?56:12),bot=(D?D.offsetHeight:0)+18,wd=Math.max(150,Math.min(L.W-2*Math.min(66,L.W*.1),(L.H-top-bot)*1.5)),k=clamp(wd/L.aw,1.05,kMax()),cy=top+(L.H-top-bot)/2;return {k,x:L.W/2-p.x*k,y:cy-p.y*k};}
+/* where the camera stands when a part is in front of you: as large as fits, with room for the cables and for what lies before it */
+function framing(){const n=ui.open&&node(ui.open),p=n&&L.pos[n.id];if(!p)return HOME;const F=$('files'),ex=toolsOf(n.type).length||n.type==='device'?.15:0,top=def(n).b?74:socksOf(n).length?34:16,bot=(ex?8:28)+(F.hidden?0:F.offsetHeight+6),room=Math.max(80,L.H-top-bot),wd=Math.max(150,Math.min(L.W-2*Math.min(66,L.W*.1),room/(1+ex)*1.5)),k=clamp(wd/L.aw,1.05,kMax()),cy=top+room/(1+ex)/2;return {k,x:L.W/2-p.x*k,y:cy-p.y*k};}
 function setCam(c){if(Math.abs(c.k-cam.k)+Math.abs(c.x-cam.x)+Math.abs(c.y-cam.y)>1)closePatch();cam={x:c.x,y:c.y,k:c.k};if(!camT)camT=requestAnimationFrame(()=>{camT=0;applyCam();});}
-function fly(to,ms=280,done){const go=typeof to==='function'?to:()=>to;if(flight)cancelAnimationFrame(flight.r);const a={...cam},same=()=>{const b=go();return Math.abs(b.k-a.k)<.004&&Math.hypot(b.x-a.x,b.y-a.y)<1.5;};ui.manual=false;const end=()=>{flight=null;$('bench').classList.remove('flying');setCam(go());hint(ui.open?null:'bench');done&&done();};
+function fly(to,ms=280,done){const go=typeof to==='function'?to:()=>to;if(flight)cancelAnimationFrame(flight.r);const a={...cam},same=()=>{const b=go();return Math.abs(b.k-a.k)<.004&&Math.hypot(b.x-a.x,b.y-a.y)<1.5;};ui.manual=false;const end=()=>{flight=null;$('bench').classList.remove('flying');setCam(go());done&&done();};
  if(reduced.matches||ms===0||same()||document.hidden){end();return;}const t0=performance.now();flight={to,end};$('bench').classList.add('flying');(function f(t){const u=clamp((t-t0)/ms,0,1);if(u>=1){end();return;}const e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,b=go(),k=a.k*Math.pow(b.k/a.k,e);let v;if(Math.abs(b.k-a.k)<.01)v=e;else v=(k-a.k)/(b.k-a.k);cam={k,x:a.x+(b.x-a.x)*v,y:a.y+(b.y-a.y)*v};applyCam();flight.r=requestAnimationFrame(f);})(t0);}
 function zoomAt(f,cx,cy){if(f<1&&cam.k*f<=1.001){if(zoomed()&&!(flight&&flight.to===home))fly(home,180);settle();return;}if(flight){cancelAnimationFrame(flight.r);flight=null;$('bench').classList.remove('flying');}const k=clamp(cam.k*f,1,kMax()),q=k/cam.k;ui.manual=true;setCam(clampCam({k,x:cx-(cx-cam.x)*q,y:cy-(cy-cam.y)*q}));settle();}
 function panBy(dx,dy){if(flight){cancelAnimationFrame(flight.r);flight=null;$('bench').classList.remove('flying');}ui.manual=true;setCam(clampCam({k:cam.k,x:cam.x+dx,y:cam.y+dy}));}
 /* leaning in far enough by hand picks a part up, leaning back puts it down */
 function settle(){clearTimeout(settleT);settleT=setTimeout(()=>{if(ui.dragging||flight){settle();return;}const w=L.aw*cam.k,at=id=>{const p=L.pos[id];return p&&{x:p.x*cam.k+cam.x,y:p.y*cam.k+cam.y};};let pick=null,bd=1e9;if(w>=Math.min(340,L.W*.5))for(const n of S.nodes){const q=at(n.id),dx=Math.abs(q.x-L.W/2),dy=Math.abs(q.y-L.H/2);if(dx<w*.6&&dy<w*.45&&dx+dy<bd){bd=dx+dy;pick=n.id;}}
- if(pick&&pick!==ui.open){ui.open=pick;ui.sel=pick;ui.tool='needle';dropCutter();drawAll();stagesFor();return;}
- if(!pick&&ui.open){const q=at(ui.open);if(w<260||!q||q.x<0||q.x>L.W||q.y<0||q.y>L.H){ui.open=null;drawAll();return;}}
- hint();},120);}
+ if(pick&&pick!==ui.open){ui.open=pick;ui.sel=pick;ui.tool='needle';drawAll();stagesFor();return;}
+ if(!pick&&ui.open){const q=at(ui.open);if(w<260||!q||q.x<0||q.x>L.W||q.y<0||q.y>L.H){ui.open=null;drawAll();}}},120);}
 /* a redraw may move the layout; keep what you are looking at where it is */
 let Lsig='';
 function relayout(){const id=ui.open&&L.pos[ui.open]?ui.open:zoomed()?Object.keys(L.pos).sort((a,b)=>{const d=i=>Math.hypot(L.pos[i].x*cam.k+cam.x-L.W/2,L.pos[i].y*cam.k+cam.y-L.H/2);return d(a)-d(b);})[0]:null,o=id&&L.pos[id],was=o&&{x:o.x*cam.k+cam.x,y:o.y*cam.k+cam.y,w:L.aw*cam.k};layout();const sig=JSON.stringify([L.pos,L.aw]);if(sig===Lsig)return;Lsig=sig;if(!zoomed()&&!flight){cam={...HOME};return;}
  const p=L.pos[id];if(!was||!p){cam={...HOME};return;}const k=was.w/L.aw;cam={k,x:was.x-p.x*k,y:was.y-p.y*k};}
-function applyCam(){const {x,y,k}=cam,z=Math.min(2.2,Math.sqrt(k)),B=$('bench'),g=wires();if(g){g.setAttribute('transform',`translate(${x} ${y}) scale(${k})`);g.style.setProperty('--q',1/Math.sqrt(k));}
+function applyCam(){const {x,y,k}=cam,z=Math.min(2.2,Math.sqrt(k)),B=$('bench'),g=wires();if(g)for(const t of [g,tails()]){t.setAttribute('transform',`translate(${x} ${y}) scale(${k})`);t.style.setProperty('--q',1/Math.sqrt(k));}
  B.style.setProperty('--z',z);B.style.backgroundSize=`${40*k}px ${40*k}px`;B.style.backgroundPosition=`${x+L.W/2*k}px ${y+L.H/2*k}px`;
- for(const el of $('cards').children){if(el.dataset.node||el.classList.contains('ghostslot')){const p=L.pos[el.dataset.node||'ghost'];if(!p)continue;const st=el.style,sx=p.x*k+x,sy=p.y*k+y,w=L.aw*k;st.left=sx+'px';st.top=sy+'px';st.width=w+'px';st.setProperty('--ah',L.ah*k+'px');st.setProperty('--cw',L.cw*k+'px');st.setProperty('--j',5*k+'px');if(el.dataset.node)detail(el,w>=NEAR&&sx+w/2>0&&sx-w/2<L.W&&sy+w/3>0&&sy-w/3<L.H);}
+ for(const el of $('cards').children){if(el.dataset.node||el.classList.contains('ghostslot')){const p=L.pos[el.dataset.node||'ghost'];if(!p)continue;const st=el.style,sx=p.x*k+x,sy=p.y*k+y,w=L.aw*k;st.left=sx+'px';st.top=sy+'px';st.width=w+'px';st.setProperty('--ah',L.ah*k+'px');st.setProperty('--cw',L.cw*k+'px');st.setProperty('--j',5*k+'px');st.setProperty('--u',w/600+'px');if(el.dataset.node)detail(el,w>=NEAR&&sx+w/2>0&&sx-w/2<L.W&&sy+w/3>0&&sy-w/3<L.H);}
   else if(el._w){el.style.left=(el.classList.contains('conv')&&!zoomed()?clamp(el._w.x,62,L.W-62):el._w.x*k+x)+'px';el.style.top=el._w.y*k+y+'px';if(el._len)el.style.display=el._len*k<92?'none':'';}}
- document.body.classList.toggle('zoomed',zoomed());$('zHome').disabled=!zoomed();$('zOut').disabled=k<=1.02;$('zIn').disabled=k>=kMax()*.99;placeHands();}
+ document.body.classList.toggle('zoomed',zoomed());$('zHome').disabled=!zoomed();$('zOut').disabled=k<=1.02;$('zIn').disabled=k>=kMax()*.99;placeFiles();}
 /* level of detail: the worked-out drawing takes over from the simple one as you come closer */
 function detail(el,near){if(!!el._near===near)return;el._near=near;const n=node(el.dataset.node);if(!n)return;el.classList.toggle('near',near);const b=el.querySelector('.nearbox');if(near)paintBoard(b,n);else b.innerHTML='';if(n.type==='in'||n.type==='out')screen(el,n);}
-function placeHands(){const h=$('hands'),p=ui.open&&L.pos[ui.open],P=$('plate'),D=$('dock');if(h.hidden||!p||!P)return;const {x,y,k}=cam,cx=p.x*k+x,t=p.y*k+y-L.ah*k/2,b=t+L.ah*k,w=h.querySelector('.how'),mid=(e)=>clamp(cx-e.offsetWidth/2,6,Math.max(6,L.W-e.offsetWidth-6)),gap=def(node(ui.open)).b||(socksOf(node(ui.open)).length&&!isI(node(ui.open)))?52*Math.min(1,k/3):8;let y1=t-gap-P.offsetHeight-(w?w.offsetHeight+6:0);y1=clamp(y1,5,L.H-90);P.style.left=mid(P)+'px';P.style.top=y1+'px';if(w){w.style.left=mid(w)+'px';w.style.top=y1+P.offsetHeight+4+'px';}
- const y2=clamp(b+9,50,L.H-D.offsetHeight-6);D.style.left=mid(D)+'px';D.style.top=y2+'px';D.classList.toggle('more',D.scrollWidth>D.clientWidth+3&&D.scrollLeft+D.clientWidth<D.scrollWidth-3);h.classList.toggle('over',y2<b+2||y1+P.offsetHeight>t+2);}
+function placeFiles(){const F=$('files'),p=ui.open&&L.pos[ui.open];if(F.hidden||!p)return;const {x,y,k}=cam,w=F.offsetWidth;F.style.left=clamp(p.x*k+x-w/2,6,Math.max(6,L.W-w-6))+'px';F.style.top=clamp((p.y+L.ah/2)*k+y+24,6,L.H-F.offsetHeight-4)+'px';}
 function closePart(key){const id=ui.open;ui.open=null;drawAll();fly(home,280,()=>{if(key&&id){const c=$('cards').querySelector(`[data-node="${id}"] .face`);c&&c.focus({preventScroll:true});}});}
 const screen=(el,n)=>{const c=el.querySelector('.scr'),src=n.type==='in'?curMedia().canvas(ui.frame,el._near?.5:.25):lastShown;if(!c||!src)return;c.innerHTML='';c.append(thumbCanvas(src,'th',el._near?4:1));};
 function rounded(pts,r=9){let d='M'+pts[0].x+' '+pts[0].y;for(let i=1;i<pts.length-1;i++){const a=pts[i-1],b=pts[i],c=pts[i+1],l1=Math.hypot(b.x-a.x,b.y-a.y),l2=Math.hypot(c.x-b.x,c.y-b.y),q=Math.min(r,l1/2,l2/2);if(q<1){d+='L'+b.x+' '+b.y;continue;}d+=`L${b.x+(a.x-b.x)/l1*q} ${b.y+(a.y-b.y)/l1*q}Q${b.x} ${b.y} ${b.x+(c.x-b.x)/l2*q} ${b.y+(c.y-b.y)/l2*q}`;}const e=pts[pts.length-1];return d+'L'+e.x+' '+e.y;}
 let sagT=1,LN={};
 /* cables that cannot go straight run in lanes under the row; converters get the lowest lane to themselves */
 function lanes(){LN={};const rows={};const far=S.edges.filter(e=>{const A=L.pos[e.from],B=L.pos[e.to];return A&&B&&!(!e.port&&A.r===B.r&&B.x>A.x&&B.x-A.x<L.cw*1.5);}).map(e=>[Pipe.converter(S,e)?0:1,e]).sort((a,b)=>a[0]-b[0]);for(const [c,e] of far){const q=rows[L.pos[e.from].r]=rows[L.pos[e.from].r]||{k:0,off:6},big=!c;LN[e.id]={k:q.k++,off:big?q.off+12:q.off};q.off+=big?34:10;}}
-/* control cables: along the back edge of the row they go to, then straight into the socket */
+/* control cables: along the back edge of the row they go to, down to the part, and over it to their socket.
+   The stretch on the part is drawn above it (the tail); the rest lies on the bench */
 let CN={};
-function ctlLanes(){CN={};const row={},gut={};const far=S.patch.filter(c=>{const A=L.pos[c.from],B=L.pos[c.to];return A&&B&&!(isI(node(c.to))&&A.r===B.r&&B.c===A.c+1);}).sort((a,b)=>Math.abs(L.pos[b.from].x-L.pos[b.to].x)-Math.abs(L.pos[a.from].x-L.pos[a.to].x));
+const nextTo=c=>{const A=L.pos[c.from],B=L.pos[c.to];return isI(node(c.to))&&A.r===B.r&&B.c===A.c+1;};
+function ctlLanes(){CN={};const row={},gut={};const far=S.patch.filter(c=>L.pos[c.from]&&L.pos[c.to]&&!nextTo(c)).sort((a,b)=>Math.abs(L.pos[b.from].x-L.pos[b.to].x)-Math.abs(L.pos[a.from].x-L.pos[a.to].x));
  for(const c of far.reverse()){const A=L.pos[c.from],B=L.pos[c.to],k=row[B.r]=(row[B.r]??-1)+1,g=gut[A.c]=(gut[A.c]??-1)+1;CN[c.id]={k,g,c:A.c};}for(const q of Object.values(CN))q.G=gut[q.c]+1;}
-function ctlPath(c){const A=L.pos[c.from],B=L.pos[c.to];if(!A||!B)return '';const a=jack(c.from,'cout'),b=jack(c.to,'ctl',c.port),q=CN[c.id],toI=isI(node(c.to));
- if(!q){const u=Math.max(8,(b.x-a.x)*.5);return `M${a.x} ${a.y}C${a.x+u} ${a.y} ${b.x-u} ${b.y} ${b.x} ${b.y}`;}
+function ctlPath(c){const A=L.pos[c.from],B=L.pos[c.to],t=node(c.to);if(!A||!B||!t)return null;const a=jack(c.from,'cout'),q=CN[c.id],s=socket(t,c.port),on=[...(s.via||[]),s.at].map(v=>onPart(B,v)),f=on[0],edge=s.left?{x:B.x-L.aw/2,y:f.y}:{x:f.x,y:B.y-L.ah/2},tail=rounded([edge,...on],6);
+ if(!q){const mx=(a.x+edge.x)/2+(socksOf(t).indexOf(c.port)-1)*3;return {tail,d:rounded([a,{x:mx,y:a.y},{x:mx,y:edge.y},edge],6)};}
  const room=Math.max(4,L.cw-L.aw-30),vx=A.x+L.cw/2+(q.g-(q.G-1)/2)*Math.min(7,room/q.G),ly=L.rowTop[B.r]-16-q.k*6,pts=[a,{x:vx,y:a.y},{x:vx,y:ly}];
- if(toI){const ux=b.x-8-socksOf(node(c.to)).indexOf(c.port)*6;pts.push({x:ux,y:ly},{x:ux,y:b.y},b);q.mid={x:(vx+ux)/2,y:ly};}else pts.push({x:b.x,y:ly},b);return rounded(pts,8);}
+ if(s.left){const ux=edge.x-9-socksOf(t).indexOf(c.port)*4;pts.push({x:ux,y:ly},{x:ux,y:edge.y},edge);q.mid={x:(vx+ux)/2,y:ly};}else pts.push({x:edge.x,y:ly},edge);return {tail,d:rounded(pts,8)};}
 function cablePath(e){
  const A=L.pos[e.from],B=L.pos[e.to];if(!A||!B)return '';const a=jack(e.from,'out'),b=jack(e.to,e.port?'b':'in');
  if(!e.port&&A.r===B.r&&b.x>a.x&&B.x-A.x<L.cw*1.5||(L.pos.ghost&&!e.port)){const dx=b.x-a.x,s=Math.min(13,dx*.16)*sagT*(e.cut?1.6:1);return `M${a.x} ${a.y}C${a.x+dx*.3} ${a.y+s} ${b.x-dx*.3} ${b.y+s} ${b.x} ${b.y}`;}
@@ -126,15 +127,18 @@ const KIND={pixels:'Pixels',samples:'Samples',image:'Image',file:'File bytes',an
 function edgeKind(e){const c=Pipe.converter(S,e);if(c)return c.from;let id=e.from,g=0;while(g++<40){const n=node(id);if(!n)return 'any';if(n.type==='in')return 'any';if(n.type==='device')return 'image';const r=Pipe.RANK[n.type];if(r!==undefined)return ['pixels','samples','image','file'][r];const p=Pipe.edgeTo(S,id,0);if(!p)return 'any';id=p.from;}return 'any';}
 function drawCables(){
  lanes();ctlLanes();let h='';const cc=ui.fresh;
- for(const e of S.edges){const d=cablePath(e);if(!d)continue;const k=edgeKind(e),hot=ui.dropEdge===e.id,label=(e.cut?'Repair':'Cut')+' cable from '+nameOf(node(e.from))+' to '+nameOf(node(e.to));
-  h+=`<g class="cable k-${k}${e.cut?' cut':''}${hot?' hot':''}${ui.fresh&&(e.from===ui.fresh||e.to===ui.fresh)?' fresh':''}" data-edge="${e.id}"><path class="sh" d="${d}"/><path class="c0" d="${d}" pathLength="100"/><path class="c1" d="${d}" ${e.cut?'pathLength="100"':''}/><path class="hit" d="${d}" tabindex="0" role="button" aria-label="${esc(label)}"><title>${esc(KIND[k])}. ${e.cut?'Click to repair':'Click to cut'}</title></path></g>`;}
+ for(const e of S.edges){const d=cablePath(e);if(!d)continue;const k=edgeKind(e),hot=ui.dropEdge===e.id,label=ui.open?'Go to '+nameOf(node(otherEnd(e))):(e.cut?'Repair':'Cut')+' cable from '+nameOf(node(e.from))+' to '+nameOf(node(e.to));
+  h+=`<g class="cable k-${k}${e.cut?' cut':''}${hot?' hot':''}${ui.fresh&&(e.from===ui.fresh||e.to===ui.fresh)?' fresh':''}" data-edge="${e.id}"><path class="sh" d="${d}"/><path class="c0" d="${d}" pathLength="100"/><path class="c1" d="${d}" ${e.cut?'pathLength="100"':''}/><path class="hit" d="${d}" tabindex="0" role="button" aria-label="${esc(label)}"><title>${esc(ui.open?label:KIND[k]+(e.cut?'. Click to repair':'. Click to cut'))}</title></path></g>`;}
  const loop=Sig.order(S).back;
- for(const c of S.patch){const d=ctlPath(c);if(!d)continue;const label=`${nameOf(node(c.from))} → ${nameOf(node(c.to))} ${portName(c.port)}`;h+=`<g class="cable ctl${loop.has(c.id)?' loop':''}${cc&&(c.from===cc||c.to===cc)?' fresh':''}" data-ctl="${c.id}"><path class="c0" d="${d}"/><path class="c1" d="${d}"/><path class="hit" d="${d}" tabindex="0" role="button" aria-label="Unplug control cable ${esc(label)}"><title>${esc(label)}. Click to unplug</title></path></g>`;}
+ let over='';for(const c of S.patch){const p=ctlPath(c);if(!p)continue;const {d,tail}=p,label=`${nameOf(node(c.from))} → ${nameOf(node(c.to))} ${portName(c.port)}`,cls=`cable ctl${loop.has(c.id)?' loop':''}${cc&&(c.from===cc||c.to===cc)?' fresh':''}`,go='Go to '+nameOf(node(otherEnd(c))),b=jack(c.to,'ctl',c.port);
+  h+=`<g class="${cls}" data-ctl="${c.id}"><path class="c0" d="${d}"/><path class="c1" d="${d}"/><path class="hit" d="${d}" tabindex="0" role="button" aria-label="${esc(ui.open?go:'Unplug control cable '+label)}"><title>${esc(ui.open?go:label+'. Click to unplug')}</title></path></g>`;
+  over+=`<g class="${cls}" data-tail="${c.id}"><path class="c0" d="${tail}"/><path class="c1" d="${tail}"/><path class="plug" d="M${b.x} ${b.y}h.01"/></g>`;}
+ tails().innerHTML=over;
  wires().innerHTML=h;
  document.querySelectorAll('.cmid').forEach(x=>x.remove());
- for(const g of wires().querySelectorAll('[data-ctl].loop')){const p=g.querySelector('.c0'),q=CN[g.dataset.ctl],m=q&&q.mid||p.getPointAtLength(p.getTotalLength()/2),el=document.createElement('button');el.className='cmid loopmark';el.innerHTML=ICON.loop;el.title='Loop: these instruments feed each other. The signal arrives here one step late. Click to unplug';el.setAttribute('aria-label',el.title);el.onclick=()=>unpatch([g.dataset.ctl]);el._w={x:m.x,y:m.y};$('cards').append(el);}
+ for(const g of wires().querySelectorAll('[data-ctl].loop')){const p=g.querySelector('.c0'),q=CN[g.dataset.ctl],m=q&&q.mid||p.getPointAtLength(p.getTotalLength()/2),el=document.createElement('button');el.className='cmid loopmark';el.innerHTML=ICON.loop;el.title='Loop: these instruments feed each other. The signal arrives here one step late. '+(ui.open?'':'Click to unplug');el.setAttribute('aria-label',el.title);el.onclick=()=>ctlClick(g.dataset.ctl);el._w={x:m.x,y:m.y};$('cards').append(el);}
  for(const g of wires().querySelectorAll('[data-edge]')){const e=S.edges.find(k=>k.id===g.dataset.edge),p=g.querySelector('.c0'),len=p.getTotalLength(),m=p.getPointAtLength(len/2),c=Pipe.converter(S,e);let el=null;
-  if(e.cut){el=document.createElement('button');el.className='cmid cutmark';el.innerHTML=ICON.burn;el.title='Repair cable';el.setAttribute('aria-label','Repair cut cable after '+nameOf(node(e.from)));el.onclick=()=>cutEdge(e);}
+  if(e.cut){el=document.createElement('button');el.className='cmid cutmark';el.innerHTML=ICON.burn;el.title=ui.open?'Go to '+nameOf(node(otherEnd(e))):'Repair cable';el.setAttribute('aria-label',ui.open?el.title:'Repair cut cable after '+nameOf(node(e.from)));el.onclick=()=>cableClick(e);}
   else if(c){el=document.createElement('button');el.className='cmid conv'+(c.mode==='raw'||c.mode==='planar'?' raw':'');const how={decode:'decode',raw:'raw bytes',clean:'in order',planar:'by colour plane'}[c.mode];el.innerHTML=`<b>${KIND[c.from]} → ${KIND[c.to]}</b><span>${how}</span>`;el.title='Converter. '+(c.from==='file'?'Decode opens the file properly. Raw bytes reads the file as if it were pixels.':'In order keeps pixels intact. By colour plane reads them in the wrong grouping.')+' Click to switch.';el.setAttribute('aria-label','Converter '+c.from+' to '+c.to+', reads '+how+'. Switch');el.onclick=()=>{e.conv=c.from==='file'?(c.mode==='raw'?'decode':'raw'):(c.mode==='planar'?'clean':'planar');commit('Converter reads '+({decode:'the file properly',raw:'raw bytes',clean:'in order',planar:'by colour plane'}[e.conv]));};}
   if(el){if(!e.port&&LN[e.id]&&LN[e.id].mid){m.x=LN[e.id].mid.x;m.y=LN[e.id].mid.y;}el._w={x:m.x,y:m.y};$('cards').append(el);}
  }}
@@ -147,7 +151,7 @@ function drawBench(){
   el.innerHTML=`<div class="part"><div class="nearbox"></div><button class="face" title="${esc(nm+(dt?': '+dt:'')+(off?'. Not connected':'')+'. '+def(n).what)}" aria-label="Lean in to ${esc(nm)}${dt?', '+dt:''}${off?', not connected':''}">${n.type==='in'||n.type==='out'?Art(n.type):Art(n.type,n,1)}</button><span class="scr s-${n.type}"></span></div>
    ${I?`<button class="jack cout" data-jack="cout" title="Out" aria-label="Output of ${esc(nm)}"></button>`:`${n.type!=='in'?`<button class="jack in" data-jack="in" aria-label="Input of ${esc(nm)}"></button>`:''}${n.type!=='out'?`<button class="jack out" data-jack="out" aria-label="Output of ${esc(nm)}"></button>`:''}`}
    ${def(n).b?`<button class="jack b" data-jack="b" title="Second input: picture B" aria-label="Picture B of ${esc(nm)}"><i>B</i></button>`:''}
-   ${sock.map(p=>{const c=Sig.into(S,n.id,p),t=`${portName(p)}${c?', from '+nameOf(node(c.from)):''}`;return `<button class="jack ctl${c?' used':''}" data-jack="ctl" data-port="${p}" style="--f:${sockF(n,p)}" title="${esc(t)}" aria-label="Control socket ${esc(p)} of ${esc(nm)}${c?', fed by '+esc(nameOf(node(c.from))):', empty'}"><i>${portName(p)}</i></button>`;}).join('')}
+   ${sock.map(p=>{const c=Sig.into(S,n.id,p),[sx,sy]=socket(n,p).at,t=`${portName(p)}${c?', from '+nameOf(node(c.from)):''}`;return `<button class="jack ctl${c?' used':''}" data-jack="ctl" data-port="${p}" style="--fx:${sx/600};--fy:${(sy+18)/400}" title="${esc(t)}" aria-label="Control socket ${esc(p)} of ${esc(nm)}${c?', fed by '+esc(nameOf(node(c.from))):', empty'}"><i>${portName(p)}</i></button>`;}).join('')}
    <span class="nm">${esc(nm)}</span>${n.type==='device'?`<span class="st">by ${esc(n.dev.creator)}</span>`:''}${canRoll(n)?`<button class="die" title="Roll the dice: the damage varies, close to where you hit it" aria-label="Roll the dice for ${esc(nm)}">${ICON.dice}</button>`:''}`;
   if(n.type==='in'||n.type==='out')screen(el,n);
   if(n.p.b){const m=media.find(k=>k.id===n.p.b);if(m){const b=document.createElement('button');b.className='bcard';b.title='Picture B: '+m.name+'. Click to change';b.setAttribute('aria-label',b.title);b.append(thumbCanvas(m.canvas(0,.25),'th'));b.onclick=ev=>{ev.stopPropagation();cycleB(n);};el.append(b);}}
@@ -173,7 +177,7 @@ function shelfItem(t,dev){const b=document.createElement('button'),d=PARTS[t],us
 $('shelfTabs').addEventListener('click',e=>{const b=e.target.closest('[data-shelf]');if(!b)return;const compact=$('shelf').classList.contains('over')||$('shelf').classList.contains('tabsOnly');ui.shelfUp=compact?!(ui.shelfUp&&ui.shelf===b.dataset.shelf):true;ui.shelf=b.dataset.shelf;drawShelf();$('shelfTabs').querySelector(`[data-shelf="${ui.shelf}"]`).focus();});
 
 /* ---------- pointer: one drag helper for everything ---------- */
-function drag(e,{start,move,end,click}){const x0=e.clientX,y0=e.clientY;let on=false;ui.dragging=true;const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;if(!on){on=true;start&&start(ev);}move&&move(ev);},up=ev=>{off();ui.dragging=false;if(on)end&&end(ev);else if(ev.type==='pointerup')click&&click(ev);},off=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);};addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);}
+function drag(e,{start,move,end,click,cancel},what=true){const x0=e.clientX,y0=e.clientY;let on=false;ui.dragging=what;const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;if(!on){on=true;start&&start(ev);}move&&move(ev);},up=ev=>{off();ui.dragging=false;if(on)end&&end(ev);else if(ev.type==='pointerup')click&&click(ev);else cancel&&cancel(ev);},off=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);};addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);}
 function ghost(html,ev,cls=''){const g=$('ghost');if(html!==null){g.innerHTML=html;g.className=cls;g.hidden=false;}if(ev){g.style.left=ev.clientX+'px';g.style.top=ev.clientY+'px';}}
 const inside=(el,ev)=>{const r=el.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;};
 const benchPt=ev=>{const r=$('bench').getBoundingClientRect();return {x:(ev.clientX-r.left-cam.x)/cam.k,y:(ev.clientY-r.top-cam.y)/cam.k};};
@@ -183,7 +187,7 @@ function nearestEdge(ev,max=1e9){const p=benchPt(ev);let best=null,bd=max/cam.k;
 const setHot=id=>{if(ui.dropEdge===id)return;ui.dropEdge=id;wires().querySelectorAll('[data-edge]').forEach(g=>g.classList.toggle('hot',g.dataset.edge===id));};
 const cardAt=ev=>{const el=document.elementsFromPoint(ev.clientX,ev.clientY).map(x=>x.closest&&x.closest('[data-node]')).find(Boolean);return el&&node(el.dataset.node);};
 $('shelfRow').addEventListener('pointerdown',e=>{const b=e.target.closest('.item');if(!b||e.button)return;const t=b.dataset.type,I=PARTS[t].g==='inst',used=b.classList.contains('used'),dev=b._dev,artHtml=Art(t,dev?{dev}:null);if(used)return;const cp=PARTS[t].st>=0;b._drag=false;
- drag(e,{start(ev){b._drag=true;b.classList.add('lifted');ui.drag=t;ghost(artHtml+'<span></span>',ev);if(I)document.body.classList.add('ctlIn');if(!I&&(ui.open||zoomed())){ui.open=null;drawHands();drawBench();fly(home,200);}else drawBench();},
+ drag(e,{start(ev){b._drag=true;b.classList.add('lifted');ui.drag=t;ghost(artHtml+'<span></span>',ev);if(I)document.body.classList.add('ctlIn');if(!I&&(ui.open||zoomed())){ui.open=null;drawFiles();drawBench();fly(home,200);}else drawBench();},
   move(ev){ghost(null,ev);const lab=$('ghost').lastChild,over=inside($('bench'),ev);let txt='';
    if(I){const s=over?sockAt(ev):null;markSock(s);txt=s?portName(s.port):'';}
    else if(over)setHot(cp?landing(t).id:nearestEdge(ev));else setHot(null);lab.textContent=txt;},
@@ -195,7 +199,7 @@ $('shelfRow').addEventListener('click',e=>{const b=e.target.closest('.item');if(
  place(t,null,b._dev);});
 /* which control socket is meant: the one under the pointer, else the nearest free one of the part under it */
 function sockAt(ev,not){const j=document.elementsFromPoint(ev.clientX,ev.clientY).map(x=>x.closest&&x.closest('.jack.ctl')).find(Boolean);if(j)return {n:node(j.closest('[data-node]').dataset.node),port:j.dataset.port};
- const n=cardAt(ev),l=n&&socksOf(n);if(!n||!l.length)return null;const m=benchPt(ev),free=l.filter(p=>!Sig.into(S,n.id,p)||Sig.into(S,n.id,p)===not),dist=p=>{const q=jack(n.id,'ctl',p);return isI(n)?Math.abs(q.y-m.y):Math.abs(q.x-m.x);};const port=(free.length?free:l).slice().sort((a,b)=>dist(a)-dist(b))[0];return {n,port};}
+ const n=cardAt(ev),l=n&&socksOf(n);if(!n||!l.length)return null;const m=benchPt(ev),free=l.filter(p=>!Sig.into(S,n.id,p)||Sig.into(S,n.id,p)===not),dist=p=>{const q=jack(n.id,'ctl',p);return Math.hypot(q.x-m.x,q.y-m.y);};const port=(free.length?free:l).slice().sort((a,b)=>dist(a)-dist(b))[0];return {n,port};}
 const markSock=s=>document.querySelectorAll('.jack.ctl').forEach(j=>j.classList.toggle('hot',!!s&&j.dataset.port===s.port&&j.closest('[data-node]').dataset.node===s.n.id));
 const spotAt=ev=>{const p=benchPt(ev);let r=0;for(let i=1;i<L.rI;i++)if(p.y>L.rowEnd[i-1])r=i;return {at:clamp(p.x/L.W,0,1),ar:r};};
 
@@ -203,19 +207,19 @@ const spotAt=ev=>{const p=benchPt(ev);let r=0;for(let i=1;i<L.rI;i++)if(p.y>L.ro
 $('cards').addEventListener('pointerdown',e=>{
  if(e.button)return;const card=e.target.closest('[data-node]');if(!card)return;const n=node(card.dataset.node),j=e.target.closest('[data-jack]');
  if(j){e.preventDefault();const kind=j.dataset.jack;if(kind==='cout'){pullCtl(e,{from:n.id});return;}if(kind==='ctl'){const c=Sig.into(S,n.id,j.dataset.port);pullCtl(e,c?{from:c.from,old:c}:{to:n.id,port:j.dataset.port});return;}if(kind==='out')pullCable(e,{from:n.id});else{const port=kind==='b'?1:0,old=Pipe.edgeTo(S,n.id,port);if(old)pullCable(e,{from:old.from,edge:old});else pullCable(e,{to:n.id,port});}return;}
- if(!e.target.closest('.face')||n.type==='in'||n.type==='out')return;carry(e,n,card);});
+ if(!e.target.closest('.face,.nm')||n.type==='in'||n.type==='out')return;carry(e,n,card);});
 /* a part in the hand: the view steps back so you can see where it can go */
 function carry(e,n,card){
- drag(e,{start(ev){ui.drag=n.type;ui.lift=n.id;card.classList.add('lifted');if(zoomed()){ui.open=null;ui.shelfUp=false;drawShelf();document.body.classList.remove('opened');drawHands();drawBench();fly(home,200);}ghost(Art(n.type,n)+'<span></span>',ev);$('shelf').classList.add('receive');},
+ drag(e,{start(ev){ui.drag=n.type;ui.lift=n.id;card.classList.add('lifted');if(zoomed()){ui.open=null;ui.shelfUp=false;drawShelf();document.body.classList.remove('opened');drawFiles();drawBench();fly(home,200);}ghost(Art(n.type,n)+'<span></span>',ev);$('shelf').classList.add('receive');},
   move(ev){ghost(null,ev);const sh=inside($('shelf'),ev);const e2=sh||isI(n)?null:nearestEdge(ev,46),ed=S.edges.find(k=>k.id===e2);setHot(ed&&ed.from!==n.id&&ed.to!==n.id?e2:null);},
   end(ev){$('ghost').hidden=true;ui.lift=null;document.querySelectorAll('.lifted').forEach(x=>x.classList.remove('lifted'));card._moved=true;setTimeout(()=>card._moved=false,0);$('shelf').classList.remove('receive');const h=ui.dropEdge;ui.drag=null;ui.dropEdge=null;if(inside($('shelf'),ev))removePart(n.id);else if(isI(n)&&inside($('bench'),ev)){Object.assign(n,spotAt(ev));commit('Moved '+nameOf(n),{co:'mv'+n.id});drawBench();}else if(h)movePart(n.id,h);else drawBench();}});}
 $('cards').addEventListener('click',e=>{const card=e.target.closest('[data-node]');if(!card||card._moved||ui.sliced)return;const n=node(card.dataset.node);if(!n)return;
- const j=e.target.closest('[data-jack]');if(j){if(j.dataset.jack==='ctl'){if(e.detail===0&&ui.kctl){const f=ui.kctl;ui.kctl=null;$('toast').hidden=true;connectCtl(f,n.id,j.dataset.port);}else patchMenu(n,j.dataset.port);}else if(j.dataset.jack==='cout'){if(e.detail===0){ui.kctl=n.id;toast('Cable from '+nameOf(n)+'. Tab to a control socket and press Enter. Escape cancels.');}}else if(e.detail===0)jackKey(n,j.dataset.jack);else if(j.dataset.jack==='b'&&!n.p.b&&!Pipe.edgeTo(S,n.id,1)){n.p.b=secondPicture();commit('Picture B on '+nameOf(n));}return;}
+ const j=e.target.closest('[data-jack]');if(j){if(e.detail&&ui.open===n.id&&j.dataset.jack!=='ctl'){const k=j.dataset.jack,c=k==='cout'?S.patch.find(q=>q.from===n.id):k==='out'?S.edges.find(q=>q.from===n.id):Pipe.edgeTo(S,n.id,k==='b'?1:0);if(c){openPart(c.from===n.id?c.to:c.from);return;}}if(j.dataset.jack==='ctl'){if(e.detail===0&&ui.kctl){const f=ui.kctl;ui.kctl=null;$('toast').hidden=true;connectCtl(f,n.id,j.dataset.port);}else patchMenu(n,j.dataset.port);}else if(j.dataset.jack==='cout'){if(e.detail===0){ui.kctl=n.id;toast('Cable from '+nameOf(n)+'. Tab to a control socket and press Enter. Escape cancels.');}}else if(e.detail===0)jackKey(n,j.dataset.jack);else if(j.dataset.jack==='b'&&!n.p.b&&!Pipe.edgeTo(S,n.id,1)){n.p.b=secondPicture();commit('Picture B on '+nameOf(n));}return;}
  if(e.target.closest('.die')){roll(n.id);return;}
  if(ui.open===n.id)return;openPart(n.id,e.detail===0);});
 /* a control cable in the hand */
 function pullCtl(e,o){const p=document.createElementNS('http://www.w3.org/2000/svg','path'),p2=p.cloneNode();p.setAttribute('class','pullc');p2.setAttribute('class','pullc2');let tgt=null;const ap=autopan(ev=>H.move(ev)),lab=$('ghost');
- const H={start(ev){if(o.old){const g=wires().querySelector(`[data-ctl="${o.old.id}"]`);if(g)g.style.opacity=.15;}wires().append(p,p2);document.body.classList.add('pulling',o.from?'ctlIn':'ctlOut');ghost('<span></span>',ev,'lab');},
+ const H={start(ev){if(o.old){const g=wires().querySelector(`[data-ctl="${o.old.id}"]`);if(g)g.style.opacity=.15;}tails().append(p,p2);document.body.classList.add('pulling',o.from?'ctlIn':'ctlOut');ghost('<span></span>',ev,'lab');},
   move(ev){ap.at(ev);const m=benchPt(ev),a=o.from?jack(o.from,'cout'):jack(o.to,'ctl',o.port),s=Math.max(10,70-Math.hypot(m.x-a.x,m.y-a.y)*cam.k*.2)/cam.k,d=`M${a.x} ${a.y}C${a.x+(m.x-a.x)*.25} ${a.y+s} ${a.x+(m.x-a.x)*.75} ${m.y+s} ${m.x} ${m.y}`;p.setAttribute('d',d);p2.setAttribute('d',d);
    if(o.from){tgt=sockAt(ev,o.old);markSock(tgt);}else{const n=cardAt(ev);tgt=n&&isI(n)?{n}:null;}document.querySelectorAll('.card').forEach(c=>c.classList.toggle('over',!!tgt&&c.dataset.node===tgt.n.id));ghost(null,ev);lab.lastChild.textContent=tgt&&tgt.port?portName(tgt.port):'';},
   end(ev){ui.sliced=true;setTimeout(()=>ui.sliced=false,0);ap.stop();p.remove();p2.remove();lab.hidden=true;document.body.classList.remove('pulling','ctlIn','ctlOut');const pc=ev.type==='pointercancel';if(!tgt||pc){if(o.old&&!pc)unpatch([o.old.id]);else drawBench();return;}
@@ -229,7 +233,7 @@ function patchMenu(n,port){closePatch();const c=Sig.into(S,n.id,port),q=jack(n.i
  const refocus=()=>{const j=$('cards').querySelector(`[data-node="${n.id}"] .jack[data-port="${port}"]`);j&&j.focus({preventScroll:true});};
  el.onkeydown=e=>{const l=[...el.querySelectorAll('button')],i=l.indexOf(document.activeElement),d={ArrowDown:1,ArrowUp:-1}[e.key];if(d){e.preventDefault();e.stopPropagation();l[(i+d+l.length)%l.length].focus();}if(e.key==='Escape'){e.stopPropagation();closePatch();refocus();}};(el.querySelector('[aria-current]')||el.querySelector('button')).focus({preventScroll:true});}
 const closePatch=()=>{const m=$('patchMenu');if(m)m.remove();};
-addEventListener('pointerdown',e=>{if(!e.target.closest('#patchMenu'))closePatch();if(!e.target.closest('#legend,#help'))legend(false);},true);
+addEventListener('pointerdown',e=>{if(!e.target.closest('#patchMenu'))closePatch();},true);
 function jackKey(n,k){if(k==='out'){ui.kcable=n.id;toast('Cable from '+nameOf(n)+'. Tab to an input and press Enter. Escape cancels.');}else if(ui.kcable){const f=ui.kcable;ui.kcable=null;connect(f,n.id,k==='b'?1:0);}else toast('Start at an output: press Enter on it, then on this input.');}
 function pullCable(e,o){const svg=wires(),p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class','pull');let old=null;const mv=ev=>H.move(ev),ap=autopan(mv);
  const H={start(){if(o.edge){old=svg.querySelector(`[data-edge="${o.edge.id}"]`);old&&(old.style.opacity=.15);document.querySelectorAll('.cmid').forEach(m=>m.style.visibility='hidden');}svg.append(p);document.body.classList.add('pulling',o.from?'toIn':'toOut');},
@@ -237,41 +241,36 @@ function pullCable(e,o){const svg=wires(),p=document.createElementNS('http://www
   end(ev){ap.stop();p.remove();document.body.classList.remove('pulling','toIn','toOut');const id=ui.over;ui.over=null;if(!id){if(o.edge&&!o.edge.cut){o.edge.cut=true;commit('Unplugged '+nameOf(node(o.edge.to)));swing();}else drawBench();return;}
    if(o.from){const j=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.dataset&&x.dataset.jack==='b');const port=j?1:0;if(o.edge&&o.edge.to===id&&(o.edge.port||0)===port){o.edge.cut=false;commit('Replugged cable');drawBench();return;}if(o.edge)S.edges=S.edges.filter(k=>k!==o.edge);connect(o.from,id,port);}else connect(id,o.to,o.port);drawBench();},
   click(){ap.stop();}};drag(e,H);}
-/* cutting: click a cable, or take the cutter and slice across several */
-$('cables').addEventListener('click',e=>{const ct=e.target.closest('[data-ctl]');if(ct&&!ui.sliced){unpatch([ct.dataset.ctl]);return;}const g=e.target.closest('[data-edge]');if(g&&!ui.sliced)cutEdge(S.edges.find(k=>k.id===g.dataset.edge));});
-$('cables').addEventListener('keydown',e=>{const ct=e.target.closest('[data-ctl]');if(ct&&['Enter',' ','Delete','Backspace'].includes(e.key)){e.preventDefault();unpatch([ct.dataset.ctl]);return;}const g=e.target.closest('[data-edge]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=g.dataset.edge;cutEdge(S.edges.find(k=>k.id===id));const f=wires().querySelector(`[data-edge="${id}"] .hit`);f&&f.focus();}});
-function setCutter(on){if(!!on!==!!ui.cutter)keep();ui.cutter=on;$('cutter').setAttribute('aria-pressed',!!on);$('bench').classList.toggle('cutting',!!on);hint(ui.open&&!on?null:'bench');}
-const dropCutter=()=>{if(ui.cutter)setCutter(false);};
-function knife(e){const pts=[benchPt(e)],p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class','knife');const cut=new Set(),paths=[...wires().querySelectorAll('.cable')].map(g=>{const c=g.querySelector('.c0'),l=c.getTotalLength(),n=Math.max(6,Math.round(l/8));return [g.dataset.edge||g.dataset.ctl,Array.from({length:n+1},(_,i)=>c.getPointAtLength(l*i/n))];});
- drag(e,{start(){ui.sliced=true;wires().append(p);},move(ev){const q=benchPt(ev),a=pts[pts.length-1];pts.push(q);p.setAttribute('d','M'+pts.slice(-14).map(k=>k.x+' '+k.y).join('L'));for(const [id,l] of paths)for(let i=1;i<l.length;i++)if(cross(a,q,l[i-1],l[i])&&!cut.has(id)){cut.add(id);wires().querySelector(`[data-edge="${id}"],[data-ctl="${id}"]`).classList.add('cut');}},
-  end(){p.remove();setTimeout(()=>ui.sliced=false,0);const l=S.edges.filter(k=>cut.has(k.id)&&!k.cut),c=S.patch.filter(k=>cut.has(k.id)),n=l.length+c.length;if(n){l.forEach(k=>k.cut=true);S.patch=S.patch.filter(k=>!c.includes(k));commit('Cut '+(n>1?n+' cables':l.length?'cable after '+nameOf(node(l[0].from)):'control cable'));if(l.length)swing();}else drawBench();}});}
+/* A click on a cable. On the whole bench it cuts, repairs or unplugs. Leaned in, a cable is the way to the part at its other end */
+const otherEnd=c=>c.from===ui.open?c.to:c.to===ui.open?c.from:c.to;
+function cableClick(e){if(ui.open)openPart(otherEnd(e));else cutEdge(e);}
+function ctlClick(id){const c=S.patch.find(k=>k.id===id);if(!c)return;if(ui.open)openPart(otherEnd(c));else unpatch([id]);}
+$('cables').addEventListener('click',e=>{if(ui.sliced)return;const ct=e.target.closest('[data-ctl]'),g=e.target.closest('[data-edge]');if(ct)ctlClick(ct.dataset.ctl);else if(g)cableClick(S.edges.find(k=>k.id===g.dataset.edge));});
+$('cables').addEventListener('keydown',e=>{const ct=e.target.closest('[data-ctl]'),g=e.target.closest('[data-edge]'),go=e.key==='Enter'||e.key===' ';if(ct&&(go||e.key==='Delete'||e.key==='Backspace')){e.preventDefault();e.stopPropagation();if(go)ctlClick(ct.dataset.ctl);else unpatch([ct.dataset.ctl]);return;}if(g&&go){e.preventDefault();const id=g.dataset.edge;cableClick(S.edges.find(k=>k.id===id));const f=!ui.open&&wires().querySelector(`[data-edge="${id}"] .hit`);f&&f.focus();}});
 function pan(e,click){let x=e.clientX,y=e.clientY;drag(e,{start(){ui.sliced=true;document.body.classList.add('panning');},move(ev){panBy(ev.clientX-x,ev.clientY-y);x=ev.clientX;y=ev.clientY;},end(){document.body.classList.remove('panning');setTimeout(()=>ui.sliced=false,0);settle();},click});}
 /* Option-drag or the middle button moves the bench from anywhere, also on top of a part */
-$('bench').addEventListener('pointerdown',e=>{const hands=e.target.closest('#dock,#plate,.how,.cmid,.ghostslot,#patchMenu,#legend');if(e.button===1||(e.button===0&&e.altKey&&!hands)){e.preventDefault();e.stopPropagation();pan(e);return;}if(e.button===0&&ui.cutter&&!hands&&!e.target.closest('.jack')){e.stopPropagation();knife(e);}},true);
+$('bench').addEventListener('pointerdown',e=>{const hands=e.target.closest('#files,.cmid,.ghostslot,#patchMenu');if(e.button===1||(e.button===0&&e.altKey&&!hands)){e.preventDefault();e.stopPropagation();pan(e);}},true);
 /* on the bare bench a drag moves the bench, a click steps back */
-$('bench').addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#dock,#plate,.how,.cmid,.ghostslot,#patchMenu,#legend,[data-node]'))return;const cable=e.target.closest('.cable');pan(e,()=>{if(!cable&&(zoomed()||ui.open))closePart();});});
+$('bench').addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#files,.cmid,.ghostslot,#patchMenu,[data-node]'))return;const cable=e.target.closest('.cable');pan(e,()=>{if(!cable&&(zoomed()||ui.open))closePart();});});
 /* two fingers move the bench, a pinch zooms, and on a dial two fingers turn it.
    What a movement is for is decided where it starts, so the bench does not stop when a dial passes under the pointer */
 const benchXY=e=>{const r=$('bench').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};let pinch=null;
 let swipe=null,dialT,dialEnd=null;
 const flushDial=()=>{clearTimeout(dialT);const f=dialEnd;dialEnd=null;f&&f();};
-function swipeStart(e){const d=e.target.closest('.knob,[data-h="dial"]'),h=d&&(d.closest('.board')||d)._dial;if(h){const t=h(d);Mac.send({do:'glide',on:false});return {turn:t,v:t.get()};}
- const f=e.target.closest('.files,#dock,#legend,#patchMenu');return {list:!!f&&(f.scrollHeight>f.clientHeight+2||f.scrollWidth>f.clientWidth+2&&Math.abs(e.deltaX)>=Math.abs(e.deltaY))};}
+function swipeStart(e){const d=e.target.closest('[data-h="dial"]'),h=d&&d.closest('.board')._dial;if(h){const t=h(d);Mac.send({do:'glide',on:false});return {turn:t,v:t.get()};}
+ const f=e.target.closest('#files,#patchMenu');return {list:!!f&&(f.scrollHeight>f.clientHeight+2||f.scrollWidth>f.clientWidth+2&&Math.abs(e.deltaX)>=Math.abs(e.deltaY))};}
 $('bench').addEventListener('wheel',e=>{const now=performance.now();if(!swipe||now-swipe.at>250)swipe=swipeStart(e);swipe.at=now;if(swipe.list)return;e.preventDefault();if(pinch)return;
  const u=e.deltaMode===1?16:e.deltaMode===2?200:1,dx=e.deltaX*u,dy=e.deltaY*u,t=swipe.turn;if(!t){panBy(-dx,-dy);settle();return;}
  /* fingers up or right turn it up, whichever way the Mac scrolls */
  const up=(e.webkitDirectionInvertedFromDevice?1:-1)*(e.shiftKey&&!dy?dx:dy-dx);swipe.v=clamp(swipe.v+up*(t.max-t.min)/(e.shiftKey?1100:260),t.min,t.max);t.set(swipe.v);
  const to=swipe.v,end=()=>t.set(to,'turn');dialEnd=end;clearTimeout(dialT);dialT=setTimeout(function f(){if(ui.dragging){dialT=setTimeout(f,300);return;}flushDial();},300);},{passive:false});
 ['gesturestart','gesturechange','gestureend'].forEach(t=>addEventListener(t,e=>{e.preventDefault();if(t==='gesturestart')pinch=e.target.closest&&e.target.closest('#bench')?{s:1}:null;else if(t==='gesturechange'&&pinch){zoomAt(e.scale/pinch.s,...benchXY(e));pinch.s=e.scale;}else if(t==='gestureend')pinch=null;},{passive:false}));
-$('bench').addEventListener('pointerover',e=>{if(!e.target.closest('.work .board,#dock,#plate'))hint('bench');else if(!e.target.closest('.board'))hint();});
-$('hands').addEventListener('scroll',()=>placeHands(),true);
 $('bench').addEventListener('scroll',()=>{$('bench').scrollLeft=$('bench').scrollTop=0;});
 /* tabbing to a part outside the view brings it into view */
 $('cards').addEventListener('focusin',e=>{const c=e.target.closest('[data-node]');if(!c||!zoomed()||flight||ui.dragging||c.dataset.node===ui.open||!e.target.matches(':focus-visible'))return;const p=L.pos[c.dataset.node],x=p.x*cam.k+cam.x,y=p.y*cam.k+cam.y;if(x<40||x>L.W-40||y<40||y>L.H-40){const t=clampCam({k:cam.k,x:L.W/2-p.x*cam.k,y:L.H/2-p.y*cam.k});fly(t,260,()=>{ui.manual=true;});}});
 const zoomMid=f=>{const p=ui.open&&L.pos[ui.open];zoomAt(f,p?p.x*cam.k+cam.x:L.W/2,p?p.y*cam.k+cam.y:L.H/2);};
-const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
-const stagesFor=()=>{if(ui.view==='damage'||ui.view==='hex'||(ui.open&&needStages()&&!(result&&result.stages&&result.stages[ui.open])))refresh();};
-function openPart(id,key){if(!node(id))return;ui.open=id;ui.sel=id;ui.shelfUp=false;ui.tool='needle';dropCutter();ui.manual=false;$('bench').classList.add('flying');drawAll();fly(framing,280,()=>{if(key||document.activeElement===document.body&&ui.keyed){const b=$('cards').querySelector('.work .board [tabindex="0"]')||$('dock').querySelector('button,[tabindex]');b&&b.focus({preventScroll:true});}});stagesFor();}
+const stagesFor=()=>{if(ui.view==='damage'||ui.view==='hex'||(ui.open&&needStages()&&!(result&&result.trace&&result.trace.id===ui.open)))refresh();};
+function openPart(id,key){if(!node(id))return;ui.open=id;ui.sel=id;ui.shelfUp=false;ui.tool='needle';ui.manual=false;$('bench').classList.add('flying');drawAll();fly(framing,280,()=>{if(key||document.activeElement===document.body&&ui.keyed){const b=$('cards').querySelector('.work .board [tabindex="0"]');b&&b.focus({preventScroll:true});}});stagesFor();}
 function redrawPart(){const c=ui.open&&$('cards').querySelector('.work .nearbox'),n=node(ui.open);if(c&&n){paintBoard(c,n);afterRender();}}
 
 /* ---------- rendering the picture ---------- */
@@ -280,7 +279,8 @@ let job=null;
 /* a newer change makes a full picture that is still being worked out pointless; previews while you drag are finished */
 function refresh(quick){want={quick:!!quick};if(job&&!job.quick)Render.stop('front',job.id);if(!running)loop();}
 async function loop(){running=true;while(want){const w=want;want=null;try{await render(w.quick);}catch(e){console.error(e);}}running=false;}
-const lookAt=()=>{if(!needStages())return null;const n=inspected();return {nodes:n?[n.id]:[],all:ui.view==='damage'||ui.view==='hex'};};
+/* what is needed besides the picture: the bytes around a part, their trace on its screen, the damage view */
+const lookAt=()=>{if(!needStages())return null;const o=ui.open&&node(ui.open),n=inspected(),id=n&&n.type!=='in'&&n.type!=='out'?n.id:null;return {trace:o&&/^(fx|tool)$/.test(def(o).g)?o.id:null,whole:!!o&&(o.type==='waveform'||o.type==='hex'),n:o&&o.type==='hex'?128:272,map:ui.view==='damage'?{id,style:ui.dmg,theme:document.documentElement.dataset.theme}:null,nodes:ui.view==='hex'&&id?[id]:[],all:ui.view==='hex'};};
 async function render(quick){
  const m=curMedia(),s=clone(S),t0=performance.now(),fr=ui.frame,isClip=m.kind==='clip',sig=JSON.stringify(s);
  if(isClip&&!quick&&clip.sig!==sig){clip={sig,out:[]};bg++;}
@@ -291,20 +291,20 @@ async function render(quick){
  if(isClip&&!quick&&!clip.out[fr]&&clip.sig===sig)clip.out[fr]={ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,canvas:r.canvas,frame:fr};
  if(r.ok&&!isClip&&!quick)lastGood.set(m.id,r.canvas);
  if(want&&!want.quick&&s.file!==S.file)return;
- show();if(!quick){pictured(sig,()=>thumbCanvas(lastShown,'th'),!r.ok);drawOutThumb();if(ui.open&&typeof afterRender==='function')afterRender();if(isClip)background(sig,s);else if(m.series)strip(s);}}
+ show();afterRender();if(!quick){pictured(sig,()=>thumbCanvas(lastShown,'th'),!r.ok);drawOutThumb();if(isClip)background(sig,s);else if(m.series)strip(s);}}
 const needStages=()=>ui.view==='damage'||ui.view==='hex'||!!(ui.open&&node(ui.open)&&/^(fx|tool)$/.test(PARTS[node(ui.open).type].g));
 async function background(sig,s){const me=++bg,m=curMedia();for(let i=0;i<m.frames;i++){if(me!==bg||clip.sig!==sig)return;if(clip.out[i])continue;const r=await Render.run('back',s,i,1);if(me!==bg||clip.sig!==sig)return;clip.out[i]={ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,canvas:r.canvas,frame:i};if(i%4===3||i===m.frames-1||!r.ok)drawTransport();}drawTransport();}
 function frozen(f){for(let i=f-1;i>=0;i--)if(clip.out[i]&&clip.out[i].ok)return clip.out[i];return null;}
 function show(){
  const r=result,m=curMedia();if(!r)return;let src=r.canvas,from=null;if(!r.ok){if(m.kind==='clip'){const z=frozen(ui.frame);src=z?z.canvas:m.canvas(0,1);from=z?z.frame:null;}else src=lastGood.get(m.id)||m.canvas(0,1);}
- lastShown=src;window.firstPicture=window.firstPicture||performance.now();updateWaves();const pic=$('pic'),v=ui.view,dam=v==='damage'&&r.stages;
+ lastShown=src;window.firstPicture=window.firstPicture||performance.now();updateWaves();const pic=$('pic'),v=ui.view,dam=v==='damage'&&r.map;
  $('views').querySelectorAll('button').forEach(b=>{b.setAttribute('role','tab');b.setAttribute('aria-selected',b.dataset.view===v);});
- $('hexView').hidden=v!=='hex';$('frame').hidden=v==='hex';$('cmpWith').hidden=v!=='compare';
+ $('hexView').hidden=v!=='hex';$('frame').hidden=v==='hex';$('cmpWith').hidden=v!=='compare';$('dmgStyle').hidden=v!=='damage';
  const draw=(c,s)=>{c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);};
- if(dam)damageMap(pic,r);else draw(pic,src);
+ if(dam&&dam.canvas)draw(pic,dam.canvas);else draw(pic,src);
  pic.setAttribute('role','img');pic.setAttribute('aria-label',r.ok?'Result picture':'Last readable picture');fit(pic.width/pic.height);
  $('picB').hidden=$('wipe').hidden=v!=='compare';document.querySelectorAll('.tagL,.tagR').forEach(t=>t.hidden=v!=='compare'&&v!=='damage');
- document.body.classList.toggle('numbers',v==='compare');if(v==='compare')compare();if(v==='damage'){document.querySelector('.tagL').textContent=dam&&ui.dmText||'';document.querySelector('.tagR').hidden=true;}
+ document.body.classList.toggle('numbers',v==='compare');if(v==='compare')compare();if(v==='damage'){document.querySelector('.tagL').textContent=dam?mapText(dam):'';document.querySelector('.tagR').hidden=true;}
  if(v==='hex')hexDump(r);
  const f=$('fault'),h=$('hatch');h.hidden=r.ok||v==='hex';f.hidden=r.ok;document.body.classList.toggle('unreadable',!r.ok);
  if(!r.ok){const clipm=m.kind==='clip',nm=r.node&&(typeof r.node==='string'?nameOf(node(r.node)):null),sig0=r.kind==='nosignal';let title,why;
@@ -321,10 +321,9 @@ function setWipe(v){ui.wipe=clamp(v,0,1);$('picB').style.clipPath=`inset(0 ${100
 $('wipe').addEventListener('pointerdown',e=>{const r=$('frame').getBoundingClientRect(),m=ev=>setWipe((ev.clientX-r.left)/r.width);drag(e,{move:m});});$('wipe').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setWipe(ui.wipe+(e.key==='ArrowLeft'?-.05:.05));}};$('cmpWith').onchange=e=>{ui.cmp=e.target.value;compare();};
 const inspected=()=>node(ui.open)||node(ui.sel)||null;
 function pair(r){let n=inspected();if(n&&(n.type==='in'||n.type==='out'))n=null;let a,b;if(n&&r.stages&&r.stages[n.id]){a=r.stages[n.id].before;b=r.stages[n.id].after;}else{a=r.src;b=r.out;n=null;}if(!a||!b)return {n};if(a.kind!=='file'&&b.kind==='file'){try{a=Pipe.encode(a);}catch(e){}}return {n,a,b};}
-function damageMap(c,r){const {n,a,b}=pair(r),who=n?nameOf(n):'Whole camera';if(!b){ui.dmText=who+': no data';c.getContext('2d').clearRect(0,0,c.width,c.height);return;}
- const x=c.getContext('2d');let cnt=0;
- if(b.kind==='file'||a.kind==='file'||a.width!==b.width||a.height!==b.height){const N=Math.max(a.bytes.length,b.bytes.length),W=300,H=200,im=x.createImageData(W,H);for(let i=0;i<W*H;i++){const s=Math.floor(i*N/(W*H)),e=Math.max(s+1,Math.floor((i+1)*N/(W*H)));let d=0;for(let k=s;k<e;k++)if(a.bytes[k]!==b.bytes[k])d++;const g=(b.bytes[s]||0)*.28;im.data.set(d?[230,56,37,255]:[g+14,g+14,g+14,255],i*4);}for(let k=0;k<N;k++)if(a.bytes[k]!==b.bytes[k])cnt++;c.width=W;c.height=H;x.putImageData(im,0,0);ui.dmText=`${who}: ${cnt.toLocaleString('en')} of ${N.toLocaleString('en')} file bytes changed (map of the file, start top left)`;return;}
- const N=b.width*b.height,im=x.createImageData(b.width,b.height);for(let i=0;i<N;i++){const j=3*i,d=a.bytes[j]!==b.bytes[j]||a.bytes[j+1]!==b.bytes[j+1]||a.bytes[j+2]!==b.bytes[j+2];if(d){cnt++;im.data.set([b.bytes[j],b.bytes[j+1],b.bytes[j+2],255],4*i);}else{const g=(a.bytes[j]+a.bytes[j+1]+a.bytes[j+2])*.07+8;im.data.set([g,g,g,255],4*i);}}c.width=b.width;c.height=b.height;x.putImageData(im,0,0);ui.dmText=`${who}: ${(cnt/N*100).toFixed(1)} % of pixels changed`;}
+function mapText(m){const who=m.id?nameOf(node(m.id)):'Whole camera';ui.dmText=who+': '+(!m.canvas?'no data':m.unit==='pixels'?(m.cnt/m.N*100).toFixed(1)+' % of pixels changed':(m.cnt/m.N*100).toFixed(1)+' % of the file changed, '+m.cnt.toLocaleString('en')+' of '+m.N.toLocaleString('en')+' bytes');return ui.dmText;}
+/* two ways to look at the damage; stays as you left it */
+$('dmgStyle').onclick=e=>{const b=e.target.closest('[data-dmg]');if(!b)return;ui.dmg=b.dataset.dmg;$('dmgStyle').querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k===b));refresh();};
 function hexDump(r){const {n,a,b}=pair(r),el=$('hexView');if(!r.stages&&r.kind!=='nosignal')return;if(!b){el.innerHTML='<p>No bytes arrive here. Reconnect the cable first.</p>';return;}const A=a.bytes,B=b.bytes,cols=el.clientWidth>470?16:8,rows=Math.max(4,Math.floor((el.clientHeight-54)/18)),pg=cols*rows;ui.hexAt=clamp(ui.hexAt,0,Math.max(0,B.length-1));const s=ui.hexAt-ui.hexAt%cols;let t='';for(let y=0;y<rows;y++){const o=s+y*cols;if(o>=B.length)break;t+=`<div><i>${o.toString(16).padStart(6,'0')}</i>`;for(let x=0;x<cols&&o+x<B.length;x++){const v=B[o+x];t+=`<b${A[o+x]!==v?' class="ch" title="was '+(A[o+x]===undefined?'nothing':A[o+x].toString(16).padStart(2,'0'))+'"':''}>${v.toString(16).padStart(2,'0')}</b>`;}t+='</div>';}
  el.innerHTML=`<div class="hx"><span>${esc(n?'After '+nameOf(n):'Output')} · ${b.kind==='file'?'file':'pixel'} bytes · ${B.length.toLocaleString('en')}</span><span class="grow"></span><button data-h="0">Start</button><button data-h="-">Back</button><button data-h="+">On</button><button data-h="n">Next change</button></div><div class="hxg">${t}</div>`;
  el.onclick=e=>{const k=e.target.dataset.h;if(!k)return;if(k==='0')ui.hexAt=0;if(k==='+')ui.hexAt=s+pg;if(k==='-')ui.hexAt=Math.max(0,s-pg);if(k==='n'){let i=s+pg;for(;i<B.length&&A[i]===B[i];i++);if(i<B.length)ui.hexAt=i;else{i=0;for(;i<B.length&&A[i]===B[i];i++);if(i<B.length)ui.hexAt=i;else toast('No changed bytes here.');}}hexDump(r);};}
@@ -393,32 +392,36 @@ addEventListener('drop',async e=>{e.preventDefault();document.body.classList.rem
 async function dropped(dt){const ent=[...dt.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()),files=[...dt.files],out=[];for(let i=0;i<Math.max(ent.length,files.length);i++){const d=ent[i];if(d&&d.isDirectory){const r=d.createReader();for(;;){const l=await new Promise((ok,no)=>r.readEntries(ok,no));if(!l.length)break;for(const f of l)if(f.isFile&&/\.(jpe?g|png|gif|webp|avif|hei[cf]|tiff?|bmp)$/i.test(f.name))out.push(await new Promise((ok,no)=>f.file(ok,no)));}}else if(files[i])out.push(files[i]);}return out;}
 $('saveDev').onclick=saveDialog;$('exportBtn').onclick=exportPicture;
 $('undo').innerHTML=ICON.undo;$('redo').innerHTML=ICON.redo;$('rollAll').innerHTML=ICON.dice+'';$('histBtn').innerHTML=ICON.hist;$('bigBtn').innerHTML=ICON.full;
-$('cutter').innerHTML=ICON.cutter;$('zIn').innerHTML=ICON.plus;$('zOut').innerHTML=ICON.minus;$('zHome').innerHTML=ICON.home;$('cutter').onclick=()=>setCutter(!ui.cutter);$('zIn').onclick=()=>zoomMid(1.5);$('zOut').onclick=()=>zoomMid(1/1.5);$('zHome').onclick=()=>closePart();
-$('undo').onclick=undo;$('redo').onclick=redo;$('rollAll').onclick=()=>roll();$('tidy').onclick=tidy;$('help').innerHTML=ICON.help;$('help').onclick=()=>legend($('legend').hidden);$('themeBtn').innerHTML=ICON.theme;
+$('zIn').innerHTML=ICON.plus;$('zOut').innerHTML=ICON.minus;$('zHome').innerHTML=ICON.home;$('zIn').onclick=()=>zoomMid(1.5);$('zOut').onclick=()=>zoomMid(1/1.5);$('zHome').onclick=()=>closePart();
+$('undo').onclick=undo;$('redo').onclick=redo;$('rollAll').onclick=()=>roll();$('tidy').onclick=tidy;$('help').innerHTML=ICON.help;$('help').onclick=()=>help($('helpBox').hidden);$('themeBtn').innerHTML=ICON.theme;
 $('histBtn').onclick=()=>{ui.hist=!ui.hist;$('histBtn').setAttribute('aria-pressed',ui.hist);show();};
 function bigPic(on){document.body.classList.toggle('bigpic',on);$('bigBtn').setAttribute('aria-pressed',on);requestAnimationFrame(()=>{fit(ui.aspect||1.5);if(!on)drawAll();if(ui.view==='hex')show();});}
 $('bigBtn').onclick=()=>bigPic(!document.body.classList.contains('bigpic'));
-function theme(t){document.documentElement.dataset.theme=t;$('themeBtn').title='Switch to '+(t==='dark'?'light':'dark')+' theme';$('themeBtn').setAttribute('aria-label',$('themeBtn').title);if(H)report();}
+function theme(t){document.documentElement.dataset.theme=t;$('themeBtn').title='Switch to '+(t==='dark'?'light':'dark')+' theme';$('themeBtn').setAttribute('aria-label',$('themeBtn').title);if(H)report();if(ui.view==='damage')refresh();}
 $('themeBtn').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 let toastT;function toast(s){const t=$('toast');t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,Math.max(3200,s.length*55));}
-/* everything the bench itself no longer spells out */
-function legend(on){const el=$('legend');if(el.hidden===!on)return;el.hidden=!on;$('help').setAttribute('aria-expanded',on);if(!on||el.firstChild)return;const c=(k,a='')=>`<svg viewBox="0 0 54 14"><g class="cable ${k}"><path class="c0" d="M4 7H50" ${a}/><path class="c1" d="M4 7H50" ${a}/></g></svg>`,j=k=>`<span class="lj"><i class="jack ${k}"></i></span>`,ic=(k,x='')=>`<span class="li ${x}">${ICON[k]}</span>`,ro=l=>l.map(([a,b])=>`<div>${a}<span>${b}</span></div>`).join('');
- el.innerHTML='<section><h2>Picture</h2>'+ro([[c('k-pixels'),'pixels'],[c('k-samples'),'samples'],[c('k-file'),'file bytes'],[c('k-pixels cut','pathLength="100"'),'cut'],[j('out'),'picture jack']])+'</section><section><h2>Control</h2>'+ro([[c('ctl'),'moves a value, carries no picture'],[j('ctl'),'control socket'],[ic('loop'),'loop, answers one step late']])+'</section><section><h2>Damage</h2>'+ro([[ic('burn','red'),'burned in, the same on every picture'],[ic('live'),'live, different every time'],[ic('dice'),'varies damage near where you hit it']])+'</section><section><h2>Hands</h2>'+ro([['<b>Click</b>','a part to lean in, bare bench to lean back'],['<b>Click</b>','a cable to cut or unplug it, a control socket to choose its source'],['<b>Drag</b>','cables, dials, parts, the bench'],['<b>Two fingers</b>','move the bench, turn the dial under the pointer'],['<b>Pinch</b>','zoom'],['<b>C</b>','cutter for several cables'],['<b>0, Esc</b>','whole bench']])+'</section>';}
+/* The one "?". It stays open while you work and says how the part in front of you is used, then what the signs mean.
+   Its box is never rebuilt, only the text about the part, and only when that part changes */
+function help(on){const el=$('helpBox');if(el.hidden===!on)return;if(!el.firstChild)el.innerHTML='<section id="helpPart"></section>'+signs();el.hidden=!on;$('help').setAttribute('aria-expanded',on);helpPart();}
+function helpPart(){const el=$('helpPart');if(!el||$('helpBox').hidden)return;const n=ui.open&&node(ui.open),k=n?n.type:'';if(el.dataset.k===k)return;el.dataset.k=k;
+ el.innerHTML=n?`<h2>${esc(def(n).name)}</h2><p>${esc(def(n).long||def(n).what)}</p>${def(n).dials&&!isI(n)?'<p>Turn a dial by dragging or with two fingers. Double-click resets it.</p>':''}`:'<h2>The bench</h2><p>The picture runs through the parts from left to right. Click a part to lean in, then click its cable to move on to the next one.</p>';$('helpBox').scrollTop=0;}
+function signs(){const c=(k,a='')=>`<svg viewBox="0 0 54 14"><g class="cable ${k}"><path class="c0" d="M4 7H50" ${a}/><path class="c1" d="M4 7H50" ${a}/></g></svg>`,j=k=>`<span class="lj"><i class="jack ${k}"></i></span>`,ic=(k,x='')=>`<span class="li ${x}">${ICON[k]}</span>`,ro=l=>l.map(([a,b])=>`<div>${a}<span>${b}</span></div>`).join('');
+ return '<section><h2>Hands</h2>'+ro([['<b>Click</b>','a part to lean in, bare bench to lean back'],['<b>Cable</b>','whole bench: cut, repair, unplug. Leaned in: go to its other end'],['<b>Drag</b>','cables, dials, parts, the bench'],['<b>Two fingers</b>','move the bench, turn the dial under the pointer'],['<b>Pinch</b>','zoom'],['<b>⌘Z</b>','takes back anything'],['<b>0, Esc</b>','whole bench']])+'</section><section><h2>Cables</h2>'+ro([[c('k-pixels'),'pixels'],[c('k-samples'),'samples'],[c('k-file'),'file bytes'],[c('ctl'),'control: moves a value, carries no picture'],[j('ctl'),'control socket, where the signal acts'],[ic('loop'),'loop, answers one step late']])+'</section><section><h2>Damage</h2>'+ro([['<span class="li"><i class="px"></i></span>','burned in: the same on every picture'],['<span class="li"><svg viewBox="0 0 16 16"><path d="M1 13h14" stroke-dasharray="1 2"/><g class="d-tr"><path d="M1 7h14v3H1z"/></g></svg></span>','loose, it trembles: different on every picture'],[ic('dice'),'varies the damage near where you hit it']])+'</section>';}
 addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
- if(e.key==='Escape'){if(!$('modal').hidden){closeModal();return;}if(!$('legend').hidden){legend(false);return;}if(ui.kcable||ui.kctl){ui.kcable=ui.kctl=null;drawBench();return;}if(document.body.classList.contains('bigpic')){bigPic(false);return;}if(ui.cutter){setCutter(false);return;}if(ui.open||zoomed())closePart(true);return;}
+ if(e.key==='Escape'){if(!$('modal').hidden){closeModal();return;}if(!$('helpBox').hidden){help(false);return;}if(ui.kcable||ui.kctl){ui.kcable=ui.kctl=null;drawBench();return;}if(document.body.classList.contains('bigpic')){bigPic(false);return;}if(ui.open||zoomed())closePart(true);return;}
  if(typing||!$('modal').hidden)return;
  if(e.metaKey||e.ctrlKey||e.altKey)return;
- const free=!e.target.closest||!e.target.closest('.board,.knob,[role=slider],#tree,#shelf');
- if(e.key==='0')closePart(true);if(e.key==='+'||e.key==='=')zoomMid(1.35);if(e.key==='-')zoomMid(1/1.35);if(e.key==='c')setCutter(!ui.cutter);
+ const free=!e.target.closest||!e.target.closest('.board,[role=slider],#tree,#shelf');
+ if(e.key==='0')closePart(true);if(e.key==='+'||e.key==='=')zoomMid(1.35);if(e.key==='-')zoomMid(1/1.35);
  {const a={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(a&&free&&zoomed()){e.preventDefault();panBy(a[0]*70,a[1]*70);settle();}}
- if(e.key==='?')legend($('legend').hidden);if(e.key==='f')bigPic(!document.body.classList.contains('bigpic'));
+ if(e.key==='?')help($('helpBox').hidden);if(e.key==='f')bigPic(!document.body.classList.contains('bigpic'));
  if((e.key==='Delete'||e.key==='Backspace')&&e.target.closest('[data-node]')&&!e.target.closest('.jack')){e.preventDefault();removePart(e.target.closest('[data-node]').dataset.node);}
- if(ui.open&&{n:1,i:1,m:1}[e.key]&&typeof setTool==='function')setTool({n:0,i:1,m:-1}[e.key]);});
+ if(ui.open&&(e.key==='n'||e.key==='i'))setTool(e.key==='n'?0:1);});
 let filling=false;async function fillThumbs(){if(filling)return;filling=true;for(;;){const tree=V,k=V.order.find(i=>!V.nodes[i].thumb&&(i!==V.cur||dirty()));if(!k)break;const v=V.nodes[k],s=JSON.parse(v.s),m=media.find(q=>q.id===s.file),r=await Render.run('back',s,Math.min(ui.frame,m.frames-1),.34);v.thumb=thumbCanvas(r.ok?r.canvas:m.canvas(0,.25),'th');v.bad=!r.ok;if(tree===V)drawTree();}filling=false;}
 /* keep keyboard focus on the same control after a redraw */
-const HOLD=['cards','hands','treeIn','shelfRow','transport','cables'],fkey=x=>x.closest('.board')?'board'+[...x.closest('.board').querySelectorAll('[tabindex]')].indexOf(x):x.dataset.view||x.dataset.tool||x.dataset.knob&&x.dataset.scope+x.dataset.knob||x.id||(x.closest('[data-node]')||{dataset:{}}).dataset.node+((x.dataset.jack||x.className)+(x.dataset.port||''))||'';
+const HOLD=['cards','files','treeIn','shelfRow','transport','cables'],fkey=x=>x.closest('.board')?'board'+[...x.closest('.board').querySelectorAll('[tabindex]')].indexOf(x):x.dataset.view||x.dataset.m||x.id||(x.closest('[data-node]')||{dataset:{}}).dataset.node+((x.dataset.jack||x.className)+(x.dataset.port||''))||'';
 function drawAll(){const a=document.activeElement,box=HOLD.find(i=>a&&$(i).contains(a)),key=box&&fkey(a),idx=box&&[...$(box).querySelectorAll('[tabindex],button')].indexOf(a);drawAll0();setTimeout(fillThumbs,120);
  if(box&&!document.contains(a)){const l=[...$(box).querySelectorAll('[tabindex],button')],t=box==='treeIn'?$(box).querySelector('.cur'):(box!=='cables'&&key&&l.find(x=>fkey(x)===key&&(key!=='undefined')))||l[idx];t&&t.focus({preventScroll:true});}}
-function drawAll0(){drawShelf();document.body.classList.toggle('opened',!!ui.open);drawHands();drawBench();drawTransport();drawTree();if(ui.aspect)fit(ui.aspect);if(ui.open&&!ui.manual&&!flight&&zoomed())fly(framing,160);}
-function snap(){if(flight){cancelAnimationFrame(flight.r);flight=null;}$('bench').classList.remove('flying');ui.manual=false;setCam(ui.open?framing():HOME);hint(ui.open?null:'bench');}
+function drawAll0(){drawShelf();document.body.classList.toggle('opened',!!ui.open);drawFiles();drawBench();helpPart();drawTransport();drawTree();if(ui.aspect)fit(ui.aspect);if(ui.open&&!ui.manual&&!flight&&zoomed())fly(framing,160);}
+function snap(){if(flight){cancelAnimationFrame(flight.r);flight=null;}$('bench').classList.remove('flying');ui.manual=false;setCam(ui.open?framing():HOME);}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const m=ui.manual;drawAll();if(ui.open&&!m)snap();if(result)show();},60);});
