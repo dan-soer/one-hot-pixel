@@ -88,12 +88,17 @@ function createDataEngine(){
     if(routes.every((v,i)=>v===[0,1,2,4][i])&&!cut.some(Boolean)&&!(q.faults||[]).length&&!hasMod(q))return p;
     let a=reorder(p,'interleaved').bytes,out=new Uint8Array(a.length);
     const signal=(i,s)=>s===3?(i%2?255:0):s===4?(i&255):a[i*3+s];
+    // what is plugged in, socket by socket. A signal on a bond wire turns up or down what that wire carries;
+    // on the ADDR wire it makes the readout ask for other rows. A cut wire carries nothing, so nothing changes.
+    const clk=tap(q,'clock'),rd=tap(q,'readout'),chg=tap(q,'charge'),wire=['wireR','wireG','wireB'].map(k=>tap(q,k,true)),row=cut[3]?null:tap(q,'wireADDR',true);
     for(let i=0;i<n;i++){let addr=i;
       if(cut[3])addr=0;
       else if(routes[3]===3)addr=mod(i*2,n);
       else if(routes[3]!==4)addr=mod(i+signal(i,routes[3])-128,n);
-      if(hasMod(q))addr=mod(addr+Math.round(modulation(q,'clock',i,n)*w*.12),n);
-      for(let c=0;c<3;c++){let v=cut[c]?0:signal(addr,routes[c]);if(hasMod(q))v=b8(v+modulation(q,'readout',i*3+c,n*3)*100+modulation(q,'charge',i,n)*66);out[i*3+c]=v;}
+      if(clk)addr=mod(addr+Math.round(clk(i,n)*w*.12),n);
+      if(row)addr=mod(addr+Math.round(row(i,n)*h*.25)*w,n);
+      const e=chg?chg(i,n)*66:0;
+      for(let c=0;c<3;c++){let v=cut[c]?0:signal(addr,routes[c]);if(wire[c])v*=1+wire[c](i,n);out[i*3+c]=wire[c]||rd||chg?b8(v+(rd?rd(i*3+c,n*3)*100:0)+e):v;}
     }
     for(const f of q.faults||[]){
       const seed=((f.seed|0)^(q.seed|0))|0,r=k=>hash(seed+Math.imul(k+1,0x9e3779b1));
@@ -147,10 +152,11 @@ function createDataEngine(){
   }
   function bus(p,q){
     const opens=q.opens||[],shorts=q.shorts||[],seed=q.seed|0;if(!opens.some(Boolean)&&!shorts.length&&!hasMod(q))return p;const out=bytes(p.bytes);
+    const all=tap(q,'bit'),line=Array.from({length:8},(_,b)=>[1<<b,tap(q,'bit'+b,true)]).filter(l=>l[1]); // a signal on one line flips that bit while it is above zero
     for(let i=0;i<out.length;i++){
       let v=out[i];for(let b=0;b<8;b++)if(opens[b])v&=~(1<<b);
       for(const s of shorts){const a=Math.max(0,Math.min(7,s.a|0)),b=Math.max(0,Math.min(7,s.b|0));if(hash(seed+i+(s.seed|0))<.8){if(v&(1<<a))v|=1<<b;else v&=~(1<<b);}}
-      if(hasMod(q))v^=b8(Math.abs(modulation(q,'bit',i,out.length))*255);out[i]=v;
+      if(all)v^=b8(Math.abs(all(i,out.length))*255);for(const [m,t] of line)if(t(i,out.length)>0)v^=m;out[i]=v;
     }
     return copy(p,out);
   }
@@ -204,6 +210,8 @@ function createDataEngine(){
     return clamp(wave(p.wave||'sine',t*(+p.freq||3)+(+p.phase||0)/360,p.seed||1)*amp+(+p.bias||0)/100,-1,1);
   }
   function modulation(q,port,i,n){let s=0;for(const a of q.attachments||[])if(a.port===port||a.port==='signal')s+=inst(a.instrument||a,i,n);return clamp(s,-2,2);}
+  // the same for one socket, or null if nothing is plugged in there. own: a socket of its own, not reached by 'signal'
+  function tap(q,port,own){const l=(q.attachments||[]).filter(a=>a.port===port||(!own&&a.port==='signal'));return l.length?(i,n)=>{let s=0;for(const a of l)s+=inst(a.instrument||a,i,n);return clamp(s,-2,2);}:null;}
   function hasMod(q){return (q.attachments||[]).length>0;}
   function resizeRGB(p,w,h){
     if(!rgbOk(p))throw Error('Needs decoded RGB raster data.');
