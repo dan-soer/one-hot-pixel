@@ -30,6 +30,6 @@ document.querySelector('.work [data-h="area"] .areahit').dispatchEvent(pe('point
 await smooth('scratching',1200,(i,u)=>document.querySelector('.work .board').dispatchEvent(pe('pointermove',area.x+20+u*area.width*.8,area.y+20+u*area.height*.7)));
 {const t=performance.now();dispatchEvent(pe('pointerup',area.x+300,area.y+200));await say('letting go of the needle blocks'+f(performance.now()-t));}await idle();
 const fx=S.nodes.find(n=>n.type==='distortion');openPart(fx.id);await idle();
-const kn=document.querySelector('.knob');if(kn){kn.focus();await smooth('turning a dial',1200,i=>{const k=document.querySelector('.knob');k&&k!==document.activeElement&&k.focus();wheel(k,{deltaY:i%60<30?3:-3});});}await idle();
+const kn=document.querySelector('[data-h="dial"]');if(kn){kn.focus();await smooth('turning a dial',1200,i=>{const k=document.querySelector('[data-h="dial"]');k&&k!==document.activeElement&&k.focus();wheel(k,{deltaY:i%60<30?3:-3});});}await idle();
 openPart(osc.id);await idle();const d=document.querySelector('.work [data-h="dial"]');if(d){const r=d.getBoundingClientRect();d.dispatchEvent(pe('pointerdown',r.x+9,r.y+9));await smooth('turning an oscillator dial',1200,i=>dispatchEvent(pe('pointermove',r.x+9,r.y+9-(i%60<30?i%60:60-i%60)*2)));dispatchEvent(pe('pointerup',r.x,r.y));}await idle();
 {const t=performance.now();undo();const a=performance.now();await idle();await say('undo blocks'+f(a-t)+', picture done in '+renderMs+' ms');}

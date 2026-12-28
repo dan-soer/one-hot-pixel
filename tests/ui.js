@@ -13,9 +13,9 @@ ok(marks().length===3,'three scratches with the needle',marks().length);ok(n()==
 ok(!!document.querySelector('.v.now'),'work in hand has a dashed place in the tree');await shot('2-in-hand');
 await key('z',{cmd:true,code:6});ok(marks().length===2,'⌘Z takes back one scratch',marks().length);
 await key('Z',{cmd:true,shift:true,code:6});ok(marks().length===3,'⇧⌘Z brings it back',marks().length);
-await tap('.tool[data-tool="iron"]');ok(n()===3&&!dirty(),'taking another tool keeps one variant',n());
+await tap('.tl[data-tool="iron"]');ok(n()===3&&!dirty(),'taking another tool keeps one variant',n());
 ok(/3 steps/.test(V.nodes[V.cur].label),'its label counts the steps',V.nodes[V.cur].label);
-await tap('.tool[data-tool="needle"]');ok(n()===3,'changing tools without work keeps nothing',n());
+await tap('.tl[data-tool="needle"]');ok(n()===3,'changing tools without work keeps nothing',n());
 await click(...P(.5,.1));const m4=marks().length;ok(m4===4,'dead pixel by click',m4);
 await key('\u001b',{code:53});ok(!ui.open&&n()===4,'Escape leans back and keeps a variant',n());
 await key('z',{cmd:true,code:6});ok(marks().length===3&&n()===4,'undo reaches back past a kept variant',marks().length+' '+n());
@@ -26,7 +26,15 @@ for(let i=0;i<6&&S.nodes.some(k=>k.type==='sensor');i++){undo();}
 goto('v3');await idle();roll();await idle();roll();await idle();const kept=n();ok(dirty(),'dice stay in hand');goto('v4');await idle();ok(n()===kept+1,'opening another variant keeps the last roll only',n()-kept);
 goto('v1');await idle();undo();await idle();ok(V.cur==='v4','undo returns from an opened variant',V.cur);
 place('sensor');await idle();
-{const c=n();setCutter(true);const e=S.edges[0];cutEdge(e);await idle();ok(n()===c&&result&&!result.ok,'cut cable gives no signal and stays in hand');await shot('3-cut');setCutter(false);ok(n()===c+1,'putting the cutter down keeps a variant',n()-c);undo();await idle();ok(result.ok,'step back restores the signal');}
+const onPath=el=>{const p=el.getPointAtLength(el.getTotalLength()/2),m=el.getScreenCTM();return [p.x*m.a+m.e,p.y*m.d+m.f];},edgeEl=e=>document.querySelector(`[data-edge="${e.id}"] .hit`);
+closePart();await idle();{const c=n(),e=S.edges[0];await click(...onPath(edgeEl(e)));ok(S.edges[0].cut&&n()===c&&result&&!result.ok,'on the whole bench a click cuts a cable: no signal, still in hand');await shot('3-cut');undo();await idle();ok(result.ok&&!S.edges[0].cut,'step back restores the signal');
+ openPart(e.to);await idle();const s0=JSON.stringify(S.edges),t=S.edges.find(k=>k.from===e.to);await tap(`[data-node="${e.to}"] [data-jack="out"]`);ok(ui.open===t.to&&JSON.stringify(S.edges)===s0,'leaned in, a click where the cable leaves goes on to the next part and cuts nothing',ui.open);
+ openPart(e.to);await idle();cam.y+=0;{const g=edgeEl(t),L=g.getTotalLength(),m=g.getScreenCTM(),B=$('cables').getBoundingClientRect();let q=null;for(let i=1;i<200&&!q;i++){const p=g.getPointAtLength(L*i/200),x=p.x*m.a+m.e,y=p.y*m.d+m.f,h=document.elementFromPoint(x,y);if(h&&h.closest(`[data-edge="${t.id}"]`))q=[x,y];}ok(!!q,'the cable can be reached beside the part');if(q)await click(...q);}ok(ui.open===t.to&&JSON.stringify(S.edges)===s0,'and so does a click on the cable itself',ui.open);
+ openPart(e.to);await idle();await tap(`[data-node="${e.to}"] [data-jack="in"]`);ok(ui.open===e.from,'the other way leads back');
+ closePart();await idle();const o=placeInst('osc');connectCtl(o.id,e.to,'wireR');await idle();openPart(o.id);await idle();await tap(`[data-node="${o.id}"] [data-jack="cout"]`);ok(ui.open===e.to&&S.patch.length===1,'a control cable leads from the instrument to its part',ui.open);
+ closePart();await idle();{const g=document.querySelector('[data-ctl] .hit');await click(...onPath(g));ok(!S.patch.length,'on the whole bench a click unplugs it');}
+ while(S.nodes.some(k=>k.type==='osc'))undo();await idle();closePart();await idle();}
+ok(!document.querySelector('#plate,#cutter,#dock,[data-tool="mend"]'),'no menu above the part, no cutter, no mending tool');
 const h0=n();await pinch2(300,300,1.6);await idle();ok(cam.k>1.4,'pinching zooms',cam.k);closePart();await idle();ok(n()===h0,'zooming keeps no variant');
 
 await askPictures();await idle();await wait(400);ok(media.some(m=>!m.generated),'opens pictures from a dialog');

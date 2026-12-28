@@ -8,6 +8,13 @@ final class TestWindow: NSWindow {
     override var isMainWindow: Bool { true }
 }
 
+/// The page asks the system which mouse button is down. Clicking anywhere else on this Mac during a test would then
+/// swallow a press or a release here, so the test build answers with the button of the test itself.
+extension NSEvent {
+    static var testButtons = 0
+    @objc class func testPressedMouseButtons() -> Int { testButtons }
+}
+
 enum Test {
     static let env = ProcessInfo.processInfo.environment
     static var files: [URL]? { env["DB_FILES"].map { $0.split(separator: ":").map { URL(fileURLWithPath: String($0)) } } }
@@ -16,6 +23,8 @@ enum Test {
         guard let p = env["DB_TEST"], let js = try? String(contentsOfFile: p, encoding: .utf8) else { return }
         // the real mouse must not join in: a small move between press and release would turn a click into a drag
         NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .scrollWheel, .mouseEntered, .mouseExited]) { _ in nil }
+        method_setImplementation(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))!,
+                                 method_getImplementation(class_getClassMethod(NSEvent.self, #selector(NSEvent.testPressedMouseButtons))!))
         DispatchQueue.main.asyncAfter(deadline: .now() + 75) { print("FAIL timeout"); exit(2) }
         h.web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
             if case .failure(let e) = r { print("FAIL \((e as NSError).userInfo)"); exit(1) }
@@ -31,6 +40,7 @@ enum Test {
         case "mouse":
             let t: NSEvent.EventType = ["down": .leftMouseDown, "up": .leftMouseUp, "drag": .leftMouseDragged][q["type"] as! String]!
             let e = NSEvent.mouseEvent(with: t, location: at(), modifierFlags: [], timestamp: now, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1)!
+            NSEvent.testButtons = t == .leftMouseUp ? 0 : 1
             switch t { case .leftMouseDown: h.web.mouseDown(with: e); case .leftMouseUp: h.web.mouseUp(with: e); default: h.web.mouseDragged(with: e) }
         case "wheel":
             let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(q["dy"] as! Double), wheel2: Int32(q["dx"] as? Double ?? 0), wheel3: 0)!
