@@ -56,7 +56,7 @@ svg{display:block}.grow{flex:1}
 .board .big *{stroke-width:calc(1.1px*var(--z,1))}
 /* pictures that lie in front of the input */
 #files{position:absolute;z-index:6;display:flex;gap:6px;max-width:calc(100% - 12px);overflow-x:auto;scrollbar-width:thin;padding:2px}.flying #files{opacity:0;pointer-events:none}#files button{padding:2px;border-width:2px;flex:none;background:var(--bench)!important}#files [aria-pressed=true]{border-color:var(--y)}#files canvas{width:54px;height:36px;display:block}
-.turning,.turning *{cursor:ns-resize!important}
+.turning,.turning .work .dial{cursor:ns-resize!important}
 /* lettering and marks on the near drawings */
 .t{font:13px var(--sans);fill:var(--k);pointer-events:none}.t.sm{font-size:12px}.t.mid{text-anchor:middle}.t.end{text-anchor:end}.t.zl{font-weight:600}.t.sm2{font-size:11px}.zone .tx .t,.b-sensor .t,.t.hd{paint-order:stroke;stroke:var(--p);stroke-width:4;stroke-linejoin:round}
 .hot{cursor:pointer}.pad0{fill:transparent}.hot:hover>.pad0{fill:color-mix(in srgb,var(--k) 16%,transparent)}.board .hot:focus-visible,.areahit:focus-visible,.wend:focus-visible{outline:none;box-shadow:none;stroke:var(--y);stroke-width:2.500}.board g.hot:focus-visible>rect:first-child{stroke:var(--y);stroke-width:4}.board .hot:focus-visible text{stroke:none}
