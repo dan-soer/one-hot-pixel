@@ -1,14 +1,4 @@
-// Runs inside the real app window. See tests/run.sh.
-let fails=0;const say=t=>Mac.send({do:'log',text:t}),ok=(c,t,x='')=>{if(!c)fails++;return say((c?'ok    ':'FAIL  ')+t+(c?'':'  '+x));};
-const wait=ms=>new Promise(r=>setTimeout(r,ms)),idle=async()=>{await wait(80);for(let i=0;i<200&&(running||want||flight);i++)await wait(40);await wait(60);};
-const M=(type,x,y)=>Mac.send({do:'mouse',type,x,y}),click=async(x,y)=>{await M('down',x,y);await M('up',x,y);await idle();};
-const drag2=async(a,b)=>{await M('down',...a);for(let i=1;i<=8;i++){await M('drag',a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8);await wait(12);}await M('up',...b);await idle();};
-const mid=e=>{const r=(typeof e==='string'?document.querySelector(e):e).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];},tap=e=>click(...mid(e));
-const key=(k,o={})=>Mac.send({do:'key',key:k,...o}).then(idle),shot=name=>Mac.send({do:'shot',name}),n=()=>V.order.length;
-const area=()=>{const b=boardEl(),m=b.getScreenCTM();return (u,v)=>[m.a*(AR.x+u*AR.w)+m.e,m.d*(AR.y+v*AR.h)+m.f];};
-const errs=[];addEventListener('error',e=>errs.push(e.message));addEventListener('unhandledrejection',e=>errs.push(String(e.reason)));
-addEventListener('securitypolicyviolation',e=>errs.push('CSP '+e.violatedDirective+' '+e.blockedURI));
-
+// The way through the app: place, lean in, damage, variants, files, export, devices.
 await idle();
 ok(location.href==='databand://app/index.html'&&lastShown,'app starts and shows a picture');
 await shot('1-start');
@@ -37,7 +27,7 @@ goto('v3');await idle();roll();await idle();roll();await idle();const kept=n();o
 goto('v1');await idle();undo();await idle();ok(V.cur==='v4','undo returns from an opened variant',V.cur);
 place('sensor');await idle();
 {const c=n();setCutter(true);const e=S.edges[0];cutEdge(e);await idle();ok(n()===c&&result&&!result.ok,'cut cable gives no signal and stays in hand');await shot('3-cut');setCutter(false);ok(n()===c+1,'putting the cutter down keeps a variant',n()-c);undo();await idle();ok(result.ok,'step back restores the signal');}
-const h0=n();await Mac.send({do:'wheel',x:300,y:300,dy:60});await idle();ok(zoomed(),'scrolling zooms');closePart();await idle();ok(n()===h0,'zooming keeps no variant');
+const h0=n();await pinch2(300,300,1.6);await idle();ok(cam.k>1.4,'pinching zooms',cam.k);closePart();await idle();ok(n()===h0,'zooming keeps no variant');
 
 await askPictures();await idle();await wait(400);ok(media.some(m=>!m.generated),'opens pictures from a dialog');
 const own=media.filter(m=>!m.generated);ok(own.length===4,'a folder and single files, other files skipped',own.map(m=>m.name).join());
@@ -52,5 +42,4 @@ await Mac.send({do:'size',w:960,h:600});await wait(400);await idle();await shot(
 const over=document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight;ok(!over&&innerWidth===960,'fits the smallest window',innerWidth+'x'+innerHeight);
 {const r=await fetch('/../../Info.plist').then(r=>r.status,()=>0),q=await fetch('/%2e%2e/%2e%2e/Info.plist').then(r=>r.status,()=>0);ok(r!==200&&q!==200,'page cannot read files nobody opened',r+' '+q);}
 {const r=await fetch('https://example.com/').then(()=>1,()=>0);ok(!r,'no network');errs.splice(0,errs.length,...errs.filter(e=>!/example\.com/.test(e)));}
-ok(!errs.length,'no script errors',errs.join(' | '));
-await say(fails?`${fails} FAILED`:'ALL PASSED');
+await done();

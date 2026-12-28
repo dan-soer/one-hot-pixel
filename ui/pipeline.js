@@ -14,8 +14,7 @@ const Pipe=(function(){
  function encode(p,quant){const n=p.width*p.height,d=new Uint8ClampedArray(n*4),a=p.bytes;if(a.length<n*3)throw new Bad('shape','The pixel stream is shorter than the picture.');
   for(let i=0;i<n;i++){d[4*i]=a[3*i];d[4*i+1]=a[3*i+1];d[4*i+2]=a[3*i+2];d[4*i+3]=255;}
   return {kind:'file',mime:'image/jpeg',bytes:new Uint8Array(window['jpeg-js'].encode({data:d,width:p.width,height:p.height},88,quant).data),w0:p.width,h0:p.height};}
- function decode(p,node){return new Promise((ok,no)=>{const u=URL.createObjectURL(new Blob([p.bytes],{type:'image/jpeg'})),im=new Image();let done=false;const fail=()=>{if(done)return;done=true;URL.revokeObjectURL(u);no(new Bad('decode','The file can no longer be decoded as a JPEG.',node));};
-   im.onload=()=>{if(done)return;if(!im.naturalWidth||im.naturalWidth*im.naturalHeight>4e6)return fail();done=true;const c=Scene.mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(u);try{ok(Scene.rgbOf(c));}catch(e){no(e);}};im.onerror=fail;im.src=u;setTimeout(fail,4000);});}
+ async function decode(p,node){let b=null;try{b=await createImageBitmap(new Blob([p.bytes],{type:'image/jpeg'}));if(!b.width||b.width*b.height>4e6)throw 0;const c=Scene.mk(b.width,b.height);c.getContext('2d').drawImage(b,0,0);return Scene.rgbOf(c);}catch(e){throw new Bad('decode','The file can no longer be decoded as a JPEG.',node);}finally{b&&b.close();}}
  const toRGB=async(p,node)=>{if(p.kind==='file')return decode(p,node);if(p.bytes.length!==p.width*p.height*3)throw new Bad('shape','The data no longer has the length of a picture.',node);return p.order==='planar'?DataEngine.reorder(p,'interleaved'):p;};
  // ---- scratches: a damaged photosite blocks the charge that has to pass
  // through it on the way down to the readout register, so columns streak upward.
@@ -58,7 +57,7 @@ const Pipe=(function(){
   const live=isLive(n)||(n.type==='device'),sg=Sig.key(g,n.id),ins=sg||n.type==='device',clip=n.type==='video'&&ctx.frames>1;
   const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(n.dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp+'f'+ctx.frame:'')+(ins||clip?'f'+ctx.frame:'')+ctx.scale);
   let pkt=memo.get(key);
-  if(!pkt){pkt=await apply(g,n,A,B,ctx,seen,depth);memo.set(key,pkt);let lim=ctx.frames>1?150:36;while(memo.size>lim)memo.delete(memo.keys().next().value);}
+  if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);memo.set(key,pkt);let lim=ctx.frames>1?150:36;while(memo.size>lim)memo.delete(memo.keys().next().value);}
   if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};
   return {key,pkt};
  }
@@ -112,7 +111,7 @@ const Pipe=(function(){
    return acc;}
   if(!B||!passes)return A.pkt;const p=await toRGB(A.pkt,n.id),b=DataEngine.resizeRGB(await toRGB(B.pkt),p.width,p.height),m=motion(p,b,Math.round(p.width/18));let acc=p;for(let i=0;i<passes;i++)acc=warp(acc,m,kOf(i));return acc;
  }
- async function run(g,ctx){try{const o=g.nodes.find(n=>n.type==='out');const r=await visit(g,o.id,ctx,[],0),lastFile=r.pkt.kind==='file'?r.pkt:null;const e=edgeTo(g,o.id,0);try{const p=await toRGB(r.pkt,e.from);return {ok:true,rgb:p,out:r.pkt,file:lastFile};}catch(x){x.out=r.pkt;throw x;}}catch(e){if(!(e instanceof Bad)){const m=String(e.message||e);return {ok:false,kind:'error',msg:m,out:e.out};}return {ok:false,kind:e.kind,msg:e.message,node:e.node,out:e.out};}}
+ async function run(g,ctx){try{const o=g.nodes.find(n=>n.type==='out');const r=await visit(g,o.id,ctx,[],0),lastFile=r.pkt.kind==='file'?r.pkt:null;const e=edgeTo(g,o.id,0);try{const p=await toRGB(r.pkt,e.from);return {ok:true,rgb:p,out:r.pkt,file:lastFile};}catch(x){x.out=r.pkt;throw x;}}catch(e){if(e.constructor.name==='Stopped')throw e;if(!(e instanceof Bad)){const m=String(e.message||e);return {ok:false,kind:'error',msg:m,out:e.out};}return {ok:false,kind:e.kind,msg:e.message,node:e.node,out:e.out};}}
  function toCanvas(p,c){c=c||Scene.mk(p.width,p.height);if(c.width!==p.width)c.width=p.width;if(c.height!==p.height)c.height=p.height;const x=c.getContext('2d'),im=x.createImageData(p.width,p.height),n=p.width*p.height;for(let i=0;i<n;i++){im.data[4*i]=p.bytes[3*i];im.data[4*i+1]=p.bytes[3*i+1];im.data[4*i+2]=p.bytes[3*i+2];im.data[4*i+3]=255;}x.putImageData(im,0,0);return c;}
  return {run,toCanvas,toRGB,encode,converter,edgeTo,strokePts,spot,RANK,isLive,memo,digest};
 })();

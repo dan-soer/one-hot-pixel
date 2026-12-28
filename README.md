@@ -4,11 +4,12 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 
 - `./build.sh` makes `build/databand2001.00.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
 - `./tests/run.sh` drives the real window, in the background, and saves screenshots to `build/test-out/`.
+- `./tests/run.sh speed` measures how fast the window reacts. A click should show within 25 ms.
 
 | Folder | Contents |
 |---|---|
 | `shell/` | the Mac side: window, menus, dialogs, files |
-| `ui/` | bench, monitor, camera parts. `native.js` talks to the shell, `variants.js` holds undo and variants |
+| `ui/` | bench, monitor, camera parts. `native.js` talks to the shell, `variants.js` holds undo and variants, `worker.js` runs the picture engine on its own threads and `render.js` hands it work |
 | `tests/` | the test run and its test-only additions |
 
 The plan is in `../BUILD-PLAN.md`. Step 1 (app frame) is done. `ui/engine.js` and `ui/pipeline.js` come from the design prototype and are replaced in step 2.

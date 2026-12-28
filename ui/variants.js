@@ -15,7 +15,7 @@ function commit(label,o={}){
  refresh();drawAll();}
 /* the tool goes down: what was finished with it becomes a variant */
 function keep(){
- if(!H||loading||!dirty())return;const h=here(),twin=V.order.find(k=>V.nodes[k].parent===V.cur&&V.nodes[k].s===h.s);
+ if(!H||loading)return;flushDial();if(!dirty())return;const h=here(),twin=V.order.find(k=>V.nodes[k].parent===V.cur&&V.nodes[k].s===h.s);
  if(twin)V.cur=twin;
  else{let n=0;for(let i=H.i;i>0&&H.list[i].base===V.cur&&H.list[i].s!==V.nodes[V.cur].s;i--)n++;
   const id='v'+(++V.n),v=V.nodes[id]={id,parent:V.cur,label:h.label+(n>1?` (${n} steps)`:''),s:h.s};if(H.now&&H.now.s===h.s){v.thumb=H.now.thumb;v.bad=H.now.bad;}V.order.push(id);V.cur=id;}
@@ -23,7 +23,7 @@ function keep(){
 let loading=false;
 function load(h){S=JSON.parse(h.s);V.cur=h.base;if(ui.open&&!node(ui.open)){loading=true;ui.open=null;loading=false;fly(home);}ui.frame=Math.min(ui.frame,curMedia().frames-1);refresh();drawAll();}
 function goto(id){if(!V.nodes[id])return;keep();if(id===V.cur)return;H.list.length=H.i+1;H.list.push({s:V.nodes[id].s,base:id,label:V.nodes[id].label});H.i=H.list.length-1;load(here());}
-const undo=()=>{if(H.i>0){H.i--;load(here());}},redo=()=>{if(H.i<H.list.length-1){H.i++;load(here());}};
+const undo=()=>{flushDial();if(H.i>0){H.i--;load(here());}},redo=()=>{flushDial();if(H.i<H.list.length-1){H.i++;load(here());}};
 const canUndo=()=>H.i>0,canRedo=()=>H.i<H.list.length-1;
 /* picture of the work in hand, reused when it becomes a variant */
 function pictured(sig,thumb,bad){const v=V.nodes[V.cur];if(v.s===sig){if(!v.thumb){v.thumb=thumb();v.bad=bad;drawTree();}}else if(here().s===sig&&!(H.now&&H.now.s===sig)){H.now={s:sig,thumb:thumb(),bad};drawTree();}}

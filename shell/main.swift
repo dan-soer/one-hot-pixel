@@ -7,10 +7,31 @@ import WebKit
 
 let appName = "databand2001.00"
 
+final class BenchView: WKWebView {
+    /// After the fingers lift, a scroll glides on. Right for the bench, wrong for a dial, so the page can stop it.
+    var glides = true
+    override func scrollWheel(with e: NSEvent) {
+        if e.phase == .began || e.phase == .mayBegin { glides = true }
+        if !glides && !e.momentumPhase.isEmpty { return }
+        super.scrollWheel(with: e)
+    }
+    /// Lets the page draw as often as the screen can, 120 times a second on newer MacBooks. WebKit stops at 60 by itself.
+    /// The switch is not public, so everything is checked first; without it the app runs at 60.
+    static func fullRate(_ p: WKPreferences) {
+        let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
+        guard (WKPreferences.self as AnyObject).responds(to: list), p.responds(to: set),
+              let all = (WKPreferences.self as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject],
+              let f = all.first(where: { $0.responds(to: NSSelectorFromString("key")) && $0.value(forKey: "key") as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }),
+              let imp = p.method(for: set) else { return }
+        typealias Call = @convention(c) (NSObject, Selector, Bool, NSObject) -> Void
+        unsafeBitCast(imp, to: Call.self)(p, set, false, f)
+    }
+}
+
 final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation,
                   WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
-    var web: WKWebView!
+    var web: BenchView!
     let ui = Bundle.main.resourceURL!.appendingPathComponent("ui").standardizedFileURL
     var readable: [String: URL] = [:]      // files the person chose to open
     var writable: [String: URL] = [:]      // places the person chose to save to
@@ -29,7 +50,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.userContentController.addUserScript(WKUserScript(
             source: "window.startTheme='\(theme)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
-        web = WKWebView(frame: frame, configuration: config)
+        BenchView.fullRate(config.preferences)
+        web = BenchView(frame: frame, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = false
@@ -228,6 +250,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                 UserDefaults.standard.set(t, forKey: "Theme")
                 #endif
             }
+            reply(nil, nil)
+        case "glide":
+            web.glides = q["on"] as? Bool ?? true
             reply(nil, nil)
         case "ready":
             ready = true

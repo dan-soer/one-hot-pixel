@@ -34,24 +34,26 @@ const Scene=(function(){
    const n=9+Math.floor(H(f.s+3)*8);for(let ring=0;ring<2;ring++)for(let k=0;k<n;k++){x.save();x.translate(fx,fy);x.rotate(k/n*6.2832+ring*.2+f.s+t*.8);const gg=x.createLinearGradient(0,0,r*1.1,0);gg.addColorStop(0,f.c[1]);gg.addColorStop(1,f.c[0]);x.fillStyle=gg;x.beginPath();x.ellipse(r*(.62-ring*.2),0,r*(.52-ring*.13),r*.2,0,0,7);x.fill();x.strokeStyle='rgba(20,0,20,.25)';x.lineWidth=Math.max(.6,r*.012);x.stroke();x.restore();}
    x.fillStyle='#4a2810';x.beginPath();x.arc(fx,fy,r*.24,0,7);x.fill();for(let k=0;k<22;k++){const a=k*2.4,q=r*.045*Math.sqrt(k);x.fillStyle=k%2?'#ffcf4a':'#8a4a18';x.fillRect(fx+Math.cos(a)*q,fy+Math.sin(a)*q,Math.max(1,r*.03),Math.max(1,r*.03));}}
  }
- const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+ const mk=(w,h)=>{if(typeof document==='undefined')return new OffscreenCanvas(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
  function rgbOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=c.width*c.height,o=new Uint8Array(n*3);for(let i=0;i<n;i++){o[3*i]=d[4*i];o[3*i+1]=d[4*i+1];o[3*i+2]=d[4*i+2];}return {kind:'rgb',bytes:o,width:c.width,height:c.height,order:'interleaved'};}
  let uid=0;
  function item(name,kind,w,h,frames,draw,extra){
   const id='m'+(++uid),cache=new Map();
   const it={id,name,kind,w,h,frames,generated:true,...extra,
+   /* what a worker needs to have the same picture */
+   async parcel(){return {id,name,kind,w,h,frames,fps:it.fps,gen:it.gen,file:it.file,bmp:it.base&&await createImageBitmap(it.base)};},
    canvas(f,scale){const k=f+'@'+scale;if(cache.has(k))return cache.get(k);const c=mk(Math.max(8,Math.round(w*scale)),Math.max(8,Math.round(h*scale)));draw(c,f);if(cache.size>70)cache.delete(cache.keys().next().value);cache.set(k,c);return c;},
    packet(f,scale){const c=it.canvas(f,scale);return c._p||(c._p=rgbOf(c));}};
   return it;
  }
- const photo=(name,fn)=>item(name,'photo',900,600,1,(c)=>{fn(c);grain(c,15,3);});
- const harbourPhoto=()=>photo('harbour.jpg',c=>harbour(c,.12,'dusk'));
- const gardenPhoto=()=>photo('garden.jpg',c=>garden(c,.2));
- const series=()=>[['001_dusk.jpg',c=>harbour(c,.12,'dusk')],['002_noon.jpg',c=>harbour(c,.45,'noon')],['003_garden.jpg',c=>garden(c,.2)],['004_night.jpg',c=>harbour(c,.7,'night')],['005_garden.jpg',c=>garden(c,.75)]].map(([n,f])=>photo(n,f));
+ const PIC={harbour,garden},photo=(name,...gen)=>item(name,'photo',900,600,1,c=>{PIC[gen[0]](c,gen[1],gen[2]);grain(c,15,3);},{gen});
+ const harbourPhoto=()=>photo('harbour.jpg','harbour',.12,'dusk');
+ const gardenPhoto=()=>photo('garden.jpg','garden',.2);
+ const series=()=>[['001_dusk.jpg','harbour',.12,'dusk'],['002_noon.jpg','harbour',.45,'noon'],['003_garden.jpg','garden',.2],['004_night.jpg','harbour',.7,'night'],['005_garden.jpg','garden',.75]].map(l=>photo(...l));
  const clip=()=>item('harbour-garden.mov','clip',480,320,48,(c,f)=>{f<24?harbour(c,f/24*.9,'dusk'):garden(c,(f-24)/24);grain(c,9,f);},{fps:12});
  async function fromFile(file){const u=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('“'+file.name+'” could not be read as a picture.'));i.src=u;});
    const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),base=mk(w,h);base.getContext('2d').drawImage(im,0,0,w,h);
-   const raw=new Uint8Array(await file.arrayBuffer());
-   return item(file.name,'photo',w,h,1,c=>c.getContext('2d').drawImage(base,0,0,c.width,c.height),{generated:false,raw});}finally{URL.revokeObjectURL(u);}}
- return {harbourPhoto,gardenPhoto,series,clip,fromFile,mk,rgbOf};
+    return item(file.name,'photo',w,h,1,c=>c.getContext('2d').drawImage(base,0,0,c.width,c.height),{generated:false,base,file});}finally{URL.revokeObjectURL(u);}}
+ const revive=d=>Object.assign(d.bmp?item(d.name,d.kind,d.w,d.h,1,c=>c.getContext('2d').drawImage(d.bmp,0,0,c.width,c.height),{file:d.file}):d.kind==='clip'?clip():photo(d.name,...d.gen),{id:d.id});
+ return {revive,harbourPhoto,gardenPhoto,series,clip,fromFile,mk,rgbOf};
 })();

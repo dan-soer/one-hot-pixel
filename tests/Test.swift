@@ -33,8 +33,12 @@ enum Test {
             let e = NSEvent.mouseEvent(with: t, location: at(), modifierFlags: [], timestamp: now, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1)!
             switch t { case .leftMouseDown: h.web.mouseDown(with: e); case .leftMouseUp: h.web.mouseUp(with: e); default: h.web.mouseDragged(with: e) }
         case "wheel":
-            let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(q["dy"] as! Double), wheel2: 0, wheel3: 0)!
-            let s = w.convertPoint(toScreen: at()); e.location = CGPoint(x: s.x, y: NSScreen.screens[0].frame.height - s.y)
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(q["dy"] as! Double), wheel2: Int32(q["dx"] as? Double ?? 0), wheel3: 0)!
+            e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            e.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(q["phase"] as? Int ?? 0))     // 1 began, 2 moved, 4 ended
+            e.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(q["glide"] as? Int ?? 0))   // 1 began, 2 goes on, 3 ended
+            // an event made this way belongs to no window, so its place on the screen is taken as the place in the window
+            e.location = CGPoint(x: at().x, y: NSScreen.screens[0].frame.height - at().y)
             if let n = NSEvent(cgEvent: e) { h.web.scrollWheel(with: n) }
         case "key": // through the menu first, exactly like a key press
             var f: NSEvent.ModifierFlags = []; if q["cmd"] as? Bool == true { f.insert(.command) }; if q["shift"] as? Bool == true { f.insert(.shift) }
