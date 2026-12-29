@@ -68,7 +68,7 @@ const Engine=(function(){
     const cut=w.cut.map((c,i)=>c===2&&H(now+i*77)<.55);if(cut.some(Boolean))p=each(p,x=>F.wires(x,{cut}));
     return F.wells(p,{faults:Object.keys(lv).filter(k=>lv[k]).map((k,i)=>({kind:LIVE[k],x:.5,y:H(now+i*13),seed:now+i*991})),seed:0},cell);}
    case 'clock':case 'adc':return each(rgb(),x=>F[t](F[t](x,{...d,faults:z,seed,wires,keep:keepT}),{faults:lv,seed:now,keep:keepL}));
-   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},flat=A.pkt.kind==='file',s={opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:t==='board'?Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)):[],swing:60*unit,step:flat?1:3,seed,wires,keep:keepT},lines=q.loose||[];
+   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},flat=A.pkt.kind==='file',s={from:L.from,opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:t==='board'?Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)):[],swing:60*unit,step:flat?1:3,seed,wires,keep:keepT},lines=q.loose||[];
     return each(A.pkt,x=>{const p=F.bus(x,s);return lines.length?F.flaky(p,{lines,seed:now}):p;});}
    case 'buffer':{const p=rgb(),b=B&&resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>{const o=b&&same(b);return F.buffer(F.buffer(x,{faults:z,seed,wires,keep:keepT},o),{faults:lv,seed:now},o);});}
    case 'processor':{const own=(q.quant||[]).some(v=>v!=null);return each(rgb(),x=>{const p=F.processor(x,{faults:z,matrix:q.matrix,seed,wires,keep:keepT});return own?Jpeg.decode(Jpeg.encode(p,88,q.quant)):p;});}

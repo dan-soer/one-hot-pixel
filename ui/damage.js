@@ -62,7 +62,10 @@ const Dmg=(function(){
  /* the same from across the bench, in the 120 x 80 drawing */
  const farWire=(y1,y2,c,swap)=>c===1?P('a-line',`M82 ${y1}q6-1 7-4M107 ${y2}q-5-2-7 1`)+P('d-redl',`M89 ${y1-4}l4.5-2.400M89 ${y1-4}l4.5 1.600M100 ${y2+1}l-4.500-1.800M100 ${y2+1}l-4 2.600`):c===2?P('a-line',`M82 ${y1}C89 ${y1-1} 98 ${y2-8} 106 ${y2-4}`)+`<g class="d-tr">${P('d-gh',`M82 ${y1}C89 ${y1-2} 98 ${y2-14} 106 ${y2-10}`)}</g>`:P('a-line',`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`)+(swap?P('d-sol',dot(107.5,y2,3))+P('d-red',dot(107.5,y2,1.7)):'');
  /* conductor on a board */
- function track(y,cut,loose,s){
+ function track(y,cut,loose,s,y1=y){
+  /* plugged in elsewhere: it leaves on one row and arrives on another */
+  if(y1!==y){const a=Math.atan2(y-y1,190),c=Math.cos(a)*16,e=Math.sin(a)*16,m=(y+y1)/2,A=`M70 ${y1}H170L`,Z=`L360 ${y}H530`,all=A.slice(0,-1)+Z,d=cut?`${A}${f(265-c)} ${f(m-e)}M${f(265+c)} ${f(m+e)}${Z}`:all;
+   return `<path class="wh0" d="${all}"/>`+(loose?`<g class="d-tr"><path class="d-gh" d="M170 ${y1-13}L360 ${y-13}"/></g>`:'')+['trc','tr'].map(k=>P(k,d)).join('')+(cut?cutEnds([[265-c,m-e,a],[265+c,m+e,a+Math.PI]],1.05):'');}
   if(cut)return ['trc','tr'].map(c=>P(c,`M70 ${y}H284M316 ${y}H530`)).join('')+cutEnds([[284,y,0],[316,y,Math.PI]],1.05);
   if(loose){const d=h=>`M70 ${y}H232C262 ${y} 268 ${y-h} 300 ${y-h}S338 ${y} 368 ${y}H530`;return `<g class="d-tr"><path class="d-gh" d="M232 ${y}C262 ${y} 268 ${y-19} 300 ${y-19}S338 ${y} 368 ${y}"/></g>`+P('d-bed',`M236 ${y+3}H364`)+P('trc',d(11))+P('tr',d(11));}
   return ['trc','tr'].map(c=>P(c,`M70 ${y}H530`)).join('');}

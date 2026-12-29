@@ -81,7 +81,7 @@ function socket(n,p){const t=n.type,j=SOCKDIAL[t]&&SOCKDIAL[t][p];
  return SOCK[t][p];}
 
 /* a trace on the mainboard, folded back and forth as far as it was pulled. v: pixels its bit comes late */
-function folded(y,v){let d=`M70 ${y}`;for(let n=v/120*9,i=0;i<n;i++){const h=(3+10*Math.min(1,n-i)).toFixed(1),x=144+i*25;d+=`H${x}V${y-h}h12.5V${y+ +h}h12.5`;}return d+`${v?'V'+y:''}H530`;}
+function folded(y,v,y1=y){let d=y1===y?`M70 ${y}`:`M70 ${y1}H84L138 ${y}`;for(let n=v/120*9,i=0;i<n;i++){const h=(3+10*Math.min(1,n-i)).toFixed(1),x=144+i*25;d+=`H${x}V${y-h}h12.5V${y+ +h}h12.5`;}return d+`${v?'V'+y:''}H530`;}
 
 /* ---------- the yellow sign of an effect or a data tool ----------
    It shows what the part does to the values, as its dials stand now: a filter its curve, a delay its echoes. */
@@ -130,8 +130,8 @@ const Art=(function(){
   sensor:n=>{let g='';for(let i=1;i<6;i++)g+=`M${19.2+10*i} 20.4v40`;for(let i=1;i<4;i++)g+=`M19.2 ${20.4+10*i}h60`;const W=n&&n.p&&n.p.wires;return vpins(7,13.8,69,0)+vpins(7,13.8,69,116.8)+`<path class="a-body" d="M2.400 5.200H55a5 4 0 0 0 10 0H117.600V74.800H2.400Z"/>`+r(7.6,8.8,104.8,62.4,'face',1.5)+r(13.2,13.2,75.2,54,'face')+r(19.2,20.4,60,40,'y')+ln(g,'grid')+Array.from({length:4},(_,i)=>{const s=W?W.routes[i]:[0,1,2,4][i],c=W?W.cut[i]:0,y1=20.8+9.8*s,y2=23.6+11.2*i;return r(80,18.4+9.8*i+(i===3?9.8:0),2.8,4.4,'metal')+r(106.4,y2-2,3.6,4,'metal')+Dmg.farWire(y1,y2,c,s!==[0,1,2,4][i]);}).join('');},
   clock:n=>r(4.8,4.4,110.4,71.2,'body',2)+screws(8,72,112,72)+fields('clock')+knobs('clock',n),
   adc:n=>qfp(12,3.600,96,72.800,12,8)+fields('adc')+knobs('adc',n),
-  bus:()=>`<path class="a-body" d="M9 6H16V9H104V6H111V74H104V71H16V74H9Z"/>`+Array.from({length:8},(_,i)=>ln(`M14.400 ${12.4+i*7.8}H105.600`)).join('')+r(9,6,6,68)+r(105,6,6,68),
-  board:n=>`<path class="a-body" d="M2 2.500H106L118 8V77.500H22L2 68Z"/>`+circ(5.200,5.200,2.200,'metal')+circ(114,73.500,2.200,'metal')+`<g transform="translate(0 3.600) scale(.2)">${Array.from({length:8},(_,i)=>ln(folded(lineY(i),(n&&n.p.d||{})['lag'+(7-i)]||0))).join('')}</g>`+r(8,8.500,9,62)+r(103,8.500,8.2,62)+r(44,24,22,24,'face')+r(72,42,16,22,'face'),
+  bus:n=>`<path class="a-body" d="M9 6H16V9H104V6H111V74H104V71H16V74H9Z"/>`+Array.from({length:8},(_,i)=>ln((a=>a===i?`M14.400 ${12.4+i*7.8}H105.600`:`M14.400 ${12.4+a*7.8}H34L72 ${12.4+i*7.8}H105.600`)(n&&n.p?7-feedOf(n.p)[7-i]:i))).join('')+r(9,6,6,68)+r(105,6,6,68),
+  board:n=>`<path class="a-body" d="M2 2.500H106L118 8V77.500H22L2 68Z"/>`+circ(5.200,5.200,2.200,'metal')+circ(114,73.500,2.200,'metal')+`<g transform="translate(0 3.600) scale(.2)">${Array.from({length:8},(_,i)=>ln(folded(lineY(i),(n&&n.p.d||{})['lag'+(7-i)]||0,n&&n.p?lineY(7-feedOf(n.p)[7-i]):lineY(i)))).join('')}</g>`+r(8,8.500,9,62)+r(103,8.500,8.2,62)+r(44,24,22,24,'face')+r(72,42,16,22,'face'),
   buffer:()=>pins(12,9,111,3,4)+pins(12,9,111,73,4)+`<path class="a-body" d="M2.800 6.800H117.200V73.200H2.800V46a6 6 0 0 0 0-12Z"/>`+fields('buffer'),
   processor:n=>{const m=n&&n.p.matrix||[],q=n&&n.p.quant||[];let l='',g='';for(let i=0;i<64;i++){const h=Math.min(34,(q[i]??qdef(i))/255*34);l+=`M${312+(i%8)*33.4} ${82+Math.floor(i/8)*37}v${(-h).toFixed(1)}h30.4v${h.toFixed(1)}Z`;}for(let i=1;i<8;i++)g+=`M${310.5+i*33.4} 48v293M312 ${46.5+i*37}h264`;
    return Array.from({length:14},(_,i)=>circ(6+i*8.3,1.8,1.2,'metal')+circ(6+i*8.3,78.2,1.2,'metal')).join('')+r(1.6,4.8,116.8,70.4)+fields('processor')+near(Array.from({length:9},(_,i)=>R(60+(i%3)*76,222+Math.floor(i/3)*42,70,36,m[i]!=null?'a-inkfill':'a-face',3)).join('')+R(312,48,264.2,293,'a-face')+`<path class="a-lvl" d="${l}"/><path class="a-grid" d="${g}"/>`);},

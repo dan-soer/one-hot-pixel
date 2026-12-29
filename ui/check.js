@@ -18,7 +18,7 @@ const Check=(function(){
  /* media: turns what stands for a picture in the file into the id it has here, or null */
  function settings(type,p,media){const P=PARTS[type],R={seed,b:v=>media(v),z:steps,live:steps,d:v=>obj(v)?pick(v,dials(type)):null,
    marks:marks(type),wires:v=>obj(v)&&Array.isArray(v.routes)&&Array.isArray(v.cut)?{routes:[0,1,2,3].map(i=>int(v.routes[i],0,9)??[0,1,2,4][i]),cut:[0,1,2,3].map(i=>int(v.cut[i],0,2)??0)}:null,
-   lines:v=>obj(v)?{cut:some(v.cut,lines,64),short:some(v.short,q=>Array.isArray(q)&&lines(q[0])!==null&&lines(q[1])!==null?[lines(q[0]),lines(q[1])]:null,64)}:null,
+   lines:v=>obj(v)?{cut:some(v.cut,lines,64),short:some(v.short,q=>Array.isArray(q)&&lines(q[0])!==null&&lines(q[1])!==null?[lines(q[0]),lines(q[1])]:null,64),...(Array.isArray(v.from)&&v.from.length===8&&v.from.every(q=>lines(q)!==null)?{from:v.from.map(lines)}:{})}:null,
    loose:v=>some(v,lines,64),drop:v=>some(v,q=>int(q,0,1e7),9999),
    links:v=>some(v,l=>obj(l)&&/^(link|jump|cross|end|loop)$/.test(l.k)&&num(l.x,0,.9999)!==null&&(l.k==='end'||num(l.to,0,.9999)!==null)?pick(l,{k:q=>q,x:q=>num(q,0,.9999),to:q=>num(q,0,.9999)}):null,2000),
    patches:v=>some(v,l=>obj(l)&&num(l.x,0,.99999)!==null&&int(l.v,0,255)!==null?pick(l,{x:q=>num(q,0,.99999),v:q=>int(q,0,255),n:q=>int(q,1,1e6)}):null,2000),

@@ -127,3 +127,7 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;padding:
 [data-theme=light] .plt{fill:var(--md)}[data-theme=light] .sk1[aria-pressed=true]{color:var(--tx);box-shadow:inset 0 -2.5px #ffbc00}[data-theme=light] #lineR .lit{--y:#ffbc00}[data-theme=light] #time b{box-shadow:0 0 0 1px var(--o)}
 [data-h=read]{cursor:ns-resize}.read.re .t{fill:var(--r)}.read:hover .t{text-decoration:underline}
 .wv path{fill:none;vector-effect:non-scaling-stroke}.wv .cutp{stroke:var(--mu);stroke-dasharray:2 3}.order .off{opacity:.45}.order.idle{opacity:.4}
+
+/* a wire in the hand */
+.pinx,[data-h=src],[data-h=dst],[data-h=clu]{cursor:grab}.bit .wh0{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}.bit:hover .wh0{stroke:color-mix(in srgb,var(--k) 16%,transparent)}.pinx:hover,[data-h=dst]:hover,[data-h=src]:hover .a-gold{fill:var(--y)}
+.rw path{fill:none;stroke:var(--k);stroke-width:2.4;stroke-linecap:round}.rw .rw0{stroke:var(--p);stroke-width:7}.rw circle{fill:none;stroke:var(--y);stroke-width:3.5}.rw .rwe{fill:var(--y);stroke:var(--k);stroke-width:1.4}
