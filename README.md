@@ -4,6 +4,7 @@
 Enjoy databending without having to destroy your parents' old cameras.<br>
 Experiment and share your Frankenstein devices.</p>
 <p align="center">
+<a href="https://github.com/dan-soer/one-hot-pixel/actions/workflows/tests.yml"><img src="https://github.com/dan-soer/one-hot-pixel/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-ffbc00" alt="Licence: GPL 3.0"></a>
 <img src="https://img.shields.io/badge/macOS-14%2B-555" alt="macOS 14 or later">
 </p>
