@@ -5,7 +5,7 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 - `./build.sh` makes `build/databand2001.00.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
 - `./tests/run.sh` drives the real window, in the background, and saves screenshots to `build/test-out/`.
 - `./tests/run.sh speed` measures how fast the window reacts. A click should show within 25 ms.
-- `./release.sh` packs `build/databand2001.00.dmg` and says what still stands in the way of publishing it. `--mac-fonts` leaves the four fonts out; `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
+- `./release.sh` packs `build/databand2001.00.dmg` and says what still stands in the way of publishing it. `--mac-fonts` leaves the four fonts out and packs `build/databand2001.00-mac-fonts.dmg`; `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
 
 | Folder | Contents |
 |---|---|
