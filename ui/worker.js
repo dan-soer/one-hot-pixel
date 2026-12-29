@@ -14,6 +14,10 @@ function ctx(j,stages){const s=j.s,scale=j.scale,m=media.get(s.file);return {fra
   const raw=m.file?new Uint8Array(await m.file.arrayBuffer()):m._enc||(m._enc=Pipe.encode(m.packet(0,1)).bytes),g=mode==='gray',p=DataEngine.rawRaster({kind:'file',bytes:raw},Math.max(8,Math.round(Math.sqrt(raw.length/(g?1:3)*m.w/m.h))),'interleaved',g);return {key:m.id+mode+scale,pkt:DataEngine.resizeRGB(p,W,H)};}};}
 /* bytes for a trace: along one row of the picture, or through all of it */
 function probe(p,whole,N=272){const row=p.width?p.width*3*Math.floor((p.height||1)*.55):Math.floor(p.bytes.length*.5),len=p.width?p.width*3:3000,o=new Uint8Array(N);for(let i=0;i<N;i++)o[i]=p.bytes[whole?Math.floor(i/N*p.bytes.length):row+Math.floor(i/N*len/3)*3]||0;return o;}
+/* a few real values from the middle of the picture, for the label you get with Option: before and after a part, and how much it changed */
+function peek({before:a,after:b}){const one=p=>({file:p.kind==='file',n:p.bytes.length}),o={a:one(a),b:one(b),v:[],row:[]},n=Math.min(a.bytes.length,b.bytes.length);if(o.a.file!==o.b.file)return o;
+ let c=0;for(let i=0;i<n;i++)if(a.bytes[i]!==b.bytes[i])c++;o.share=(c+Math.abs(o.a.n-o.b.n))/Math.max(o.a.n,o.b.n,1);for(let i=0;i<400;i++){const j=Math.floor((i+.5)*n/400);o.v.push([a.bytes[j],b.bytes[j]]);}
+ if(a.width){const j=3*a.width*Math.floor(a.height*.55);o.row=Array.from(a.bytes.subarray(j,j+3*a.width)).filter((_,i)=>i%3===0);}return o;}
 /* what a part, or the whole camera, changed. damage.js has the drawings */
 function damageMap(m,part,r,j,give){let a=part?part.before:media.get(j.s.file).packet(j.frame,j.scale),b=part?part.after:r.out||r.rgb;const o={id:part?m.id:null};if(!a||!b)return o;if(a.kind!=='file'&&b.kind==='file')try{a=Pipe.encode(a);}catch(e){}
  const c=new OffscreenCanvas(8,8);Object.assign(o,(Dmg.view[m.style]||Dmg.view.A)(c,a,b,m.theme));o.w=c.width;o.h=c.height;o.bmp=c.transferToImageBitmap();give.push(o.bmp);return o;}
@@ -24,6 +28,7 @@ async function work(j){
   if(st){const L=j.look,at=id=>id&&st[id];
    if(at(L.trace)){const {before:a,after:b}=st[L.trace];o.trace={id:L.trace,a:probe(a,L.whole,L.n),b:probe(b,L.whole,L.n)};}
    if(L.map)o.map=damageMap(L.map,at(L.map.id),r,j,give);
+   if(at(L.peek))o.peek=peek(st[L.peek]);
    /* the data itself, for the bytes view */
    o.stages={};for(const id of L.nodes)if(st[id])o.stages[id]=st[id];if(L.all){o.out=r.out||r.rgb;o.src=media.get(j.s.file).packet(j.frame,1);}}
   postMessage(o,give);

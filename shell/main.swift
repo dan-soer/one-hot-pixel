@@ -47,8 +47,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
         let theme = UserDefaults.standard.string(forKey: "Theme") == "light" ? "light" : "dark"
+        #if TESTING
+        let split = 0.0
+        #else
+        let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
+        #endif
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(theme)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(theme)';window.startSplit=\(split)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
         web = BenchView(frame: frame, configuration: config)
@@ -250,6 +255,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                 UserDefaults.standard.set(t, forKey: "Theme")
                 #endif
             }
+            #if !TESTING
+            if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
+            #endif
             reply(nil, nil)
         case "glide":
             web.glides = q["on"] as? Bool ?? true

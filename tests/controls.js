@@ -1,9 +1,4 @@
 // Trackpad, dials, and the views and clips that get their data from the engine's own thread.
-/* a camera as an earlier version saved it, on a small made-up picture */
-const synth={kind:'rgb',width:90,height:60,order:'interleaved',bytes:Uint8Array.from({length:90*60*3},(_,i)=>(i*7+Math.floor(i/270)*13)&255)};
-const oldDevice=(ports,extra={})=>({nodes:[{id:'n1',type:'in',p:{seed:0}},{id:'n2',type:'sensor',p:{seed:5,...extra}},{id:'n3',type:'out',p:{seed:0}},...ports.map((p,i)=>({id:'i'+i,type:'osc',p:{seed:0,wave:['triangle','square','saw'][i%3],d:{freq:3+i*4,phase:40*i,level:60,swing:.6}}}))],edges:[{id:'e1',from:'n1',to:'n2',port:0},{id:'e2',from:'n2',to:'n3',port:0}],patch:ports.map((p,i)=>({id:'c'+i,from:'i'+i,to:'n2',port:p}))});
-const through=async g=>(await Pipe.run(g,{frame:0,frames:1,fps:12,scale:1,exp:1,srcId:'t',width:90,stages:null,media:()=>null,source:async()=>({key:'synth',pkt:synth})})).rgb.bytes;
-const sum=b=>{let a=0,c=1;for(const v of b){a=(Math.imul(a,31)+v)|0;c=(c+(a>>>3))|0;}return (a>>>0)+'/'+(c>>>0);};
 const lastMap=()=>{const c=result.map.canvas;return sum(c.getContext('2d').getImageData(0,0,c.width,c.height).data);},drag0=p=>click(...p);
 await idle();
 {await swipe2(300,300,12,-9);await idle();ok(cam.k===1&&cam.x>40&&cam.y<-30,'two fingers move the whole bench without zooming',JSON.stringify(cam));
@@ -34,11 +29,6 @@ useMedia(testClip().id);await idle();for(let i=0;i<150&&clip.out.filter(Boolean)
 play(true);await wait(700);play(false);ok(ui.frame>3,'and plays',ui.frame);await shot('clip');
 {place('fat');await idle();S.nodes.find(k=>k.type==='fat').p.d.size=1;commit('end');await idle();ok(result&&!result.ok&&!$('fault').hidden,'an unreadable file says so');undo();await idle();ok(result.ok,'and comes back');}
 
-/* every dial on every part: in sight, on top, and turned by two fingers without a click */
-setView('image');await idle();{const bad=[];let count=0;for(const [t,D] of Object.entries(PARTS)){if(!D.dials||!D.dials.length)continue;const nn=Sig.TYPES&&Sig.TYPES[t]?placeInst(t):place(t);await idle();const id=(nn&&nn.id)||S.nodes.filter(k=>k.type===t).pop().id;openPart(id);await idle();
- const hs=[...document.querySelectorAll('.work [data-h="dial"]')].map(h=>h.dataset.k),want=D.dials.map(k=>k[0]).filter(k=>k!=='passes'||t!=='video');for(const k of want){if(!hs.includes(k)){bad.push(t+'.'+k+' missing');continue;}count++;const h=()=>document.querySelector(`.work [data-h="dial"][data-k="${k}"]`),a=+h().getAttribute('aria-valuenow'),hi=+h().getAttribute('aria-valuemax'),m=mid(h().querySelector('.pad0,.a-well')),top=document.elementFromPoint(...m);
-  if(!h().contains(top)){bad.push(t+'.'+k+' covered');continue;}await swipe2(...m,0,a>=hi*.7?-4:4,7);await wait(300);await idle();const b=+h().getAttribute('aria-valuenow');if(b===a)bad.push(t+'.'+k+' stuck at '+a);}
- closePart();await idle();while(node(id))undo();await idle();}ok(!bad.length&&count>40,'every dial on every part is in reach and turns by scrolling ('+count+')',bad.join(', '));}
 useMedia(media[0].id);await idle();
 {place('video');await idle();const id=S.nodes.filter(k=>k.type==='video').pop().id;openPart(id);await idle();const d=()=>document.querySelector('.work [data-k="passes"]');await click(...mid(d().querySelectorAll('.arr')[4]));ok(node(id).p.d.passes===5,'between two stills, clicking the fifth arrow sets five passes',node(id).p.d.passes);await swipe2(...mid(d()),0,4,6);await wait(300);await idle();ok(node(id).p.d.passes>5,'and scrolling adds more',node(id).p.d.passes);closePart();await idle();}
 

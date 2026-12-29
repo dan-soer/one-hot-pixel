@@ -56,15 +56,14 @@ const Dmg=(function(){
  const wob=(d,n=1,c='d-gh')=>`<g class="d-tr">${P(c,d)}</g>`;
  /* bond wire. k: 1 snapped, 2 lifted off its pad, swap: soldered to the wrong pad */
  function wire(y1,y2,k,s,swap,[g0,g1]=[.3,.72]){const e=409,z=538;
-  if(k===1){const [ax,ay]=bwAt(y1,y2,g0),[bx,by]=bwAt(y1,y2,g1);return P('w',bwPart(y1,y2,0,g0)+`q9-3 9-11t-8-9`)+P('w',`M${f(bx)} ${f(by)}`+bwPart(y1,y2,g1,1).slice(1).replace(/^[^L]*/,'')+`M${f(bx)} ${f(by)}q-9-4-14 4t5 12`)+P('d-red',dot(ax+1,ay-20,3.2)+dot(bx-9,by+16,3.2));}
+  if(k===1){const e1=(u,v)=>{const [a,b]=bwAt(y1,y2,u),[c,d]=bwAt(y1,y2,v);return [a,b,Math.atan2(b-d,a-c)];};return P('w',bwPart(y1,y2,0,g0)+bwPart(y1,y2,g1,1))+cutEnds([e1(g0,g0-.03),e1(g1,g1+.03)],.85);}
   if(k===2){const d=o=>`M${e} ${y1}C445 ${y1-5} 490 ${f(y2-34-o)} ${z-2} ${f(y2-15-o)}`;return `<g class="d-tr"><path class="d-gh" d="${d(8)}"/></g><g class="d-tr d-tr2"><path class="d-gh" d="${d(-6)}"/></g>`+P('w',d(0))+P('d-arc',`M${z+9} ${y2-24}q5 6 1 13M${z+15} ${y2-28}q8 10 2 21`);}
   return P('w',`M${e} ${y1}C445 ${y1-5} 495 ${y2-26} ${z} ${y2}`)+(swap?P('d-sol',melt(z,y2,13,s,11,.14))+P('d-red',melt(z,y2,9,s+1,9,.14)):'');}
  /* the same from across the bench, in the 120 x 80 drawing */
- const farWire=(y1,y2,c,swap)=>c===1?P('a-line',`M82 ${y1}q6-1 7-5M107 ${y2}q-5-2-8 2`)+P('d-red',dot(89.5,y1-5.5,2.4)+dot(98.6,y2+2.4,2.4)):c===2?P('a-line',`M82 ${y1}C89 ${y1-1} 98 ${y2-8} 106 ${y2-4}`)+`<g class="d-tr">${P('d-gh',`M82 ${y1}C89 ${y1-2} 98 ${y2-14} 106 ${y2-10}`)}</g>`:P('a-line',`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`)+(swap?P('d-sol',dot(107.5,y2,3))+P('d-red',dot(107.5,y2,1.7)):'');
- /* conductor on a board. cut: one knife slot through track and board; neighbours join up into one slash */
- const slotX=y=>300-(y-180)*.28;
- function track(y,cut,loose,s){const a=slotX(y);
-  if(cut)return ['trc','tr'].map(c=>P(c,`M70 ${y}H${f(a-7)}M${f(a+7)} ${y}H530`)).join('')+P('d-gap',`M${f(a+12)} ${y-19.6}L${f(a+1)} ${y+19.6}L${f(a-12)} ${y+19.6}L${f(a-1)} ${y-19.6}Z`)+P('d-edge',`M${f(a-1)} ${y-19.6}L${f(a-12)} ${y+19.6}M${f(a+12)} ${y-19.6}L${f(a+1)} ${y+19.6}`)+P('d-red',`M${f(a-5.6)} ${y-4}L${f(a-10-H(s,1)*3)} ${y-4}L${f(a-12.500)} ${y+4}L${f(a-7.8)} ${y+4}ZM${f(a+7.8)} ${y-4}L${f(a+12)} ${y-4}L${f(a+9+H(s,2)*3)} ${y+4}L${f(a+5.6)} ${y+4}Z`)+P('d-tongue',`M${f(a+10)} ${y-4}q8-3 10-12l5 2q-2 9-8 10`);
+ const farWire=(y1,y2,c,swap)=>c===1?P('a-line',`M82 ${y1}q6-1 7-4M107 ${y2}q-5-2-7 1`)+P('d-redl',`M89 ${y1-4}l4.5-2.400M89 ${y1-4}l4.5 1.600M100 ${y2+1}l-4.500-1.800M100 ${y2+1}l-4 2.600`):c===2?P('a-line',`M82 ${y1}C89 ${y1-1} 98 ${y2-8} 106 ${y2-4}`)+`<g class="d-tr">${P('d-gh',`M82 ${y1}C89 ${y1-2} 98 ${y2-14} 106 ${y2-10}`)}</g>`:P('a-line',`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`)+(swap?P('d-sol',dot(107.5,y2,3))+P('d-red',dot(107.5,y2,1.7)):'');
+ /* conductor on a board */
+ function track(y,cut,loose,s){
+  if(cut)return ['trc','tr'].map(c=>P(c,`M70 ${y}H284M316 ${y}H530`)).join('')+cutEnds([[284,y,0],[316,y,Math.PI]],1.05);
   if(loose){const d=h=>`M70 ${y}H232C262 ${y} 268 ${y-h} 300 ${y-h}S338 ${y} 368 ${y}H530`;return `<g class="d-tr"><path class="d-gh" d="M232 ${y}C262 ${y} 268 ${y-19} 300 ${y-19}S338 ${y} 368 ${y}"/></g>`+P('d-bed',`M236 ${y+3}H364`)+P('trc',d(11))+P('tr',d(11));}
   return ['trc','tr'].map(c=>P(c,`M70 ${y}H530`)).join('');}
  /* a wire soldered across. ys: lines it passes on the way and must hop over */
@@ -99,10 +98,14 @@ const Dmg=(function(){
  /* a full picture torn out of the film: scraps left under its corners */
  const torn=(x,y,w,s)=>{const k=w/52,q=l=>l.map(([a,b])=>`l${f(a*k)} ${f(b*k)}`).join(''),A=[[-5,6],[-4,-3],[-5,6],[-4,-2],[-5,8],[-5,1],[-2,7]],B=[[4,-5],[5,2],[4,-7],[5,1],[3,-6]];return P('d-bedf',`M${x} ${y}h${w}v${w}h${-w}Z`)+P('d-scrap',`M${x} ${y}h${f(32*k)}${q(A)}L${x} ${f(y+27*k)}ZM${x+w} ${y+w}h${f(-24*k)}${q(B)}L${x+w} ${f(y+w-17*k)}Z`)+P('d-redl',`M${f(x+32*k)} ${y}${q(A)}M${f(x+w-24*k)} ${y+w}${q(B)}`);};
 
- /* ---------- cable on the bench. Gives the two halves and the frayed ends; q: cable weight as --q */
- function cable(path,q=1){const L=path.getTotalLength(),g=Math.min(13*q,L*.2),at=l=>path.getPointAtLength(l),part=(a,b)=>{let d='';for(let i=0;i<=20;i++){const p=at(a+(b-a)*i/20);d+=(i?'L':'M')+f(p.x)+' '+f(p.y);}return d;};
-  const end=(l,dir,s)=>{const p=at(l),o=at(l-dir*4),a=Math.atan2(p.y-o.y,p.x-o.x);let d='',t='';[-.75,-.1,.6].forEach((k,i)=>{const r=(8+i*1.6)*q,b=a+k,c=b+(k<0?-.5:.5),sx=p.x-Math.sin(a)*(i-1)*1.900*q,sy=p.y+Math.cos(a)*(i-1)*1.900*q,mx=sx+Math.cos(a)*r*.5,my=sy+Math.sin(a)*r*.5,ex=mx+Math.cos(c)*r*.6,ey=my+Math.sin(c)*r*.6;d+=`M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`;t+=dot(ex,ey,1.5*q);});const n=[-Math.sin(a)*4*q,Math.cos(a)*4*q];return {d,t,face:`M${f(p.x-n[0])} ${f(p.y-n[1])}L${f(p.x+n[0])} ${f(p.y+n[1])}`};};
-  const A=end(L/2-g,1),B=end(L/2+g,-1);return {d:part(0,L/2-g)+part(L/2+g,L),ends:P('d-str0',A.d+B.d)+P('d-str1',A.d+B.d)+P('d-face',A.face+B.face)};}
+ /* ---------- anything that is cut: a clean black end cap with red strands standing out of it, the same for
+    cables, bond wires and bit lines. An end is [x, y, the angle it points in]; q: its weight */
+ function fray([x,y,a],q){let d='';[-.75,-.1,.6].forEach((k,i)=>{const r=(8+i*1.6)*q,b=a+k,c=b+(k<0?-.5:.5),o=(i-1)*1.9*q,sx=x-Math.sin(a)*o,sy=y+Math.cos(a)*o,mx=sx+Math.cos(a)*r*.5,my=sy+Math.sin(a)*r*.5;d+=`M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(mx+Math.cos(c)*r*.6)} ${f(my+Math.sin(c)*r*.6)}`;});const u=-Math.sin(a)*4*q,v=Math.cos(a)*4*q;return {d,face:`M${f(x-u)} ${f(y-v)}L${f(x+u)} ${f(y+v)}`};}
+ const strands=(l,q)=>{const e=l.map(p=>fray(p,q)),d=e.map(k=>k.d).join('');return P('d-str0',d)+P('d-str1',d)+P('d-face',e.map(k=>k.face).join(''));};
+ const cutEnds=(l,q)=>`<g style="--q:${q}">${strands(l,q)}</g>`;
+ /* a picture cable from an older camera that was cut: its two halves and their ends */
+ function cable(path,q=1){const L=path.getTotalLength(),g=Math.min(13*q,L*.2),at=l=>path.getPointAtLength(l),part=(a,b)=>{let d='';for(let i=0;i<=90;i++){const p=at(a+(b-a)*i/90);d+=(i?'L':'M')+f(p.x)+' '+f(p.y);}return d;},end=(l,dir)=>{const p=at(l),o=at(l-dir*4);return [p.x,p.y,Math.atan2(p.y-o.y,p.x-o.x)];};
+  return {d:part(0,L/2-g)+part(L/2+g,L),ends:strands([end(L/2-g,1),end(L/2+g,-1)],q)};}
 
  /* ---------- the trace while the hand is still down: the same cells, in the same place, so nothing jumps on release */
  const trace={
@@ -139,5 +142,5 @@ const Dmg=(function(){
  /* the file laid out as the cells of the flash chip, same order, same count */
  function cells(c,a,b){const FC=28,FR=13,sx=6,sy=6,{o,cnt,N}=counts(a,b,FC*FR*sx*sy),W=c.width=952,Hh=c.height=624,x=c.getContext('2d'),cw=W/FC,ch=Hh/FR;x.fillStyle='#111';x.fillRect(0,0,W,Hh);const pw=(cw-6)/sx,ph=(ch-8)/sy;for(let i=0;i<FC*FR;i++){const X=(i%FC)*cw+2,Y=Math.floor(i/FC)*ch+2;x.fillStyle=i<2?'#ffbc00':'#7d5d00';x.fillRect(X,Y,cw-3,ch-3);for(let k=0;k<sx*sy;k++){const v=o[i*sx*sy+k];if(!v)continue;x.fillStyle=v>.6?'#fff':'#e63825';x.fillRect(X+1.500+(k%sx)*pw,Y+2.5+Math.floor(k/sx)*ph,pw+.3,ph+.3);}}return {cnt,N,unit:'file bytes'};}
  const cv=(w,h)=>new OffscreenCanvas(w,h);
- return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,view,slotX,dot};
+ return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,view,dot};
 })();

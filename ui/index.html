@@ -21,16 +21,18 @@
   </div>
   <div id="bench"><svg id="cables"><g id="wires"></g></svg><div id="cards"></div><svg id="over"><g id="tails"></g></svg><div id="files" hidden role="group" aria-label="Pictures to put in"></div></div>
   <div id="shelf"><div id="shelfTabs" role="tablist"></div><div id="shelfRow"></div></div>
+  <div id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the workbench" title="Drag to give one side more room. Double-click resets it"></div>
  </section>
  <section id="monitor" aria-label="Monitor">
   <div id="monBar"><div class="seg" id="views" role="tablist"><button data-view="image">Image</button><button data-view="compare">Compare</button><button data-view="damage">Damage</button><button data-view="hex">Bytes</button></div><span class="grow"></span><div class="seg" id="dmgStyle" role="group" aria-label="Show damage as" hidden><button data-dmg="A" aria-pressed="true" title="Damage burned out of the picture">Print</button><button data-dmg="C" aria-pressed="false" title="Lines rise where more was changed">Relief</button></div><select id="cmpWith" aria-label="Compare with" hidden></select><button id="shutter" title="Expose again: live defects turn out differently" hidden><i></i><span>Expose again</span></button><button id="histBtn" class="ic" title="Histogram" aria-label="Histogram" aria-pressed="false"></button><button id="bigBtn" class="ic" title="Enlarge picture (F)" aria-label="Enlarge picture" aria-pressed="false"></button></div>
-  <div id="stage"><div id="frame"><canvas id="pic"></canvas><canvas id="picB" hidden></canvas><div id="wipe" hidden role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="tagL" hidden></span><span class="tagR" hidden></span><div id="hatch" hidden></div></div><canvas id="hist" width="256" height="70" hidden></canvas><div id="hexView" hidden></div><div id="fault" role="alert" hidden></div><div id="busy" hidden></div></div>
+  <div id="stage"><div id="frame"><canvas id="pic"></canvas><canvas id="picB" hidden></canvas><div id="wipe" hidden role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="tagL" hidden></span><span class="tagR" hidden></span><div id="hatch" hidden></div></div><canvas id="hist" width="256" height="70" hidden></canvas><div id="hexView" hidden></div><button id="picFit" hidden title="Show the whole picture"></button><div id="fault" role="alert" hidden></div><div id="busy" hidden></div></div>
   <div id="transport"></div>
   <div id="tree" role="group" aria-label="Variants"><div id="treeIn"></div></div>
  </section>
 </main>
 <div id="ghost" hidden></div><div id="toast" role="status" hidden></div>
 <button id="help" class="ic" title="Help (?)" aria-label="Help" aria-expanded="false" aria-controls="helpBox"></button><aside id="helpBox" hidden role="region" aria-label="Help" tabindex="-1"></aside>
+<div id="info" role="tooltip" hidden></div>
 <div id="modal" hidden></div>
-<script src="native.js"></script><script src="engine.js"></script><script src="jpeg-encoder.js"></script><script src="scene.js"></script><script src="signals.js"></script><script src="pipeline.js"></script><script src="parts.js"></script><script src="damage.js"></script><script src="open.js"></script><script src="render.js"></script><script src="app.js"></script><script src="variants.js"></script><script src="main.js"></script>
+<script src="native.js"></script><script src="engine.js"></script><script src="jpeg-encoder.js"></script><script src="scene.js"></script><script src="signals.js"></script><script src="pipeline.js"></script><script src="parts.js"></script><script src="damage.js"></script><script src="open.js"></script><script src="render.js"></script><script src="app.js"></script><script src="view.js"></script><script src="info.js"></script><script src="variants.js"></script><script src="main.js"></script>
 </body></html>

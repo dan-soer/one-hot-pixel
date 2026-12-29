@@ -151,10 +151,13 @@ function createDataEngine(){
     return reorder(copy(p,out,{order:'interleaved'}),p.order);
   }
   function bus(p,q){
-    const opens=q.opens||[],shorts=q.shorts||[],seed=q.seed|0;if(!opens.some(Boolean)&&!shorts.length&&!hasMod(q))return p;const out=bytes(p.bytes);
+    const opens=q.opens||[],shorts=q.shorts||[],seed=q.seed|0;const src=p.bytes,step=q.step||3,late=[]; // databand2001: a trace that is too long hands over the bit of an earlier pixel
+    for(let b=0;b<8;b++){const d=(q.lag||[])[b]||0,t=tap(q,'lag'+b,true);if(d||t)late.push([1<<b,d,t]);}
+    if(!opens.some(Boolean)&&!shorts.length&&!hasMod(q)&&!late.length)return p;const out=bytes(p.bytes);
     const all=tap(q,'bit'),line=Array.from({length:8},(_,b)=>[1<<b,tap(q,'bit'+b,true)]).filter(l=>l[1]); // a signal on one line flips that bit while it is above zero
     for(let i=0;i<out.length;i++){
-      let v=out[i];for(let b=0;b<8;b++)if(opens[b])v&=~(1<<b);
+      let v=out[i];for(const [m,d,t] of late){const j=i-(t?Math.max(0,Math.round(d+t(i,out.length)*q.swing)):d)*step;v=v&~m|(j>=0?src[j]&m:0);}
+      for(let b=0;b<8;b++)if(opens[b])v&=~(1<<b);
       for(const s of shorts){const a=Math.max(0,Math.min(7,s.a|0)),b=Math.max(0,Math.min(7,s.b|0));if(hash(seed+i+(s.seed|0))<.8){if(v&(1<<a))v|=1<<b;else v&=~(1<<b);}}
       if(all)v^=b8(Math.abs(all(i,out.length))*255);for(const [m,t] of line)if(t(i,out.length)>0)v^=m;out[i]=v;
     }

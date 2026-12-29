@@ -27,6 +27,6 @@ const undo=()=>{flushDial();if(H.i>0){H.i--;load(here());}},redo=()=>{flushDial(
 const canUndo=()=>H.i>0,canRedo=()=>H.i<H.list.length-1;
 /* picture of the work in hand, reused when it becomes a variant */
 function pictured(sig,thumb,bad){const v=V.nodes[V.cur];if(v.s===sig){if(!v.thumb){v.thumb=thumb();v.bad=bad;drawTree();}}else if(here().s===sig&&!(H.now&&H.now.s===sig)){H.now={s:sig,thumb:thumb(),bad};drawTree();}}
-const report=()=>Mac.state({edited:V.order.length>1||dirty(),undo:canUndo(),redo:canRedo(),theme:document.documentElement.dataset.theme});
+const report=()=>Mac.state({edited:V.order.length>1||dirty(),undo:canUndo(),redo:canRedo(),theme:document.documentElement.dataset.theme,split});
 /* opening, changing or closing a part always ends the tool that was in use there */
 {let open=null;Object.defineProperty(ui,'open',{get:()=>open,set(v){if(v!==open){open=v;keep();}}});}
