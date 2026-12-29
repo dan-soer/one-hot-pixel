@@ -6,6 +6,8 @@ import WebKit
 final class TestWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
+    // the same size on every Mac, also where the screen is smaller than the window
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 /// The page asks the system which mouse button is down. Clicking anywhere else on this Mac during a test would then

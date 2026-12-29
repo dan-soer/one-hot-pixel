@@ -18,5 +18,7 @@ files() { export DB_SUPPORT=$out/files1/support; one files1; b=$(grep '^CRASH' "
   [[ -s $out/files3/001_dusk.ohp && ! -e $DB_SUPPORT/Recovery/work.json ]] && ! grep -q FAIL "$out/files3/log.txt" || echo "FAIL  Save while closing" > "$out/files3/log.txt"; }
 clips() { export DB_SUPPORT=$out/clips1/support; one clips1; one clips2; }
 again() { export DB_SUPPORT=$out/files4/support DB_ANSWER=drop; one files4; touch "$DB_SUPPORT/tried"; one files5; }
-files & again & clips & one safe & one ui & one controls & one look & one dials & one mac & one devices & one engine "$out/in/photo.jpg" & one series "$out/in/Mixed" & one film & one film2 & one rewire & one keys & one cut "$out/in/photo.jpg" & wait
+# JOBS says how many windows may run at the same time; a small Mac, such as the ones at GitHub, needs fewer
+zmodload zsh/parameter; go() { while (( ${#jobstates} >= ${JOBS:-20} )); do sleep .2; done; "$@" & }
+go files; go again; go clips; go one safe; go one ui; go one controls; go one look; go one dials; go one mac; go one devices; go one engine "$out/in/photo.jpg"; go one series "$out/in/Mixed"; go one film; go one film2; go one rewire; go one keys; go one cut "$out/in/photo.jpg"; wait
 cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,cut,files1,files2,files3,files4,files5,safe,clips1,clips2}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,cut,files1,files2,files3,files4,files5,safe,clips1,clips2}/log.txt | grep -c 'ALL PASSED') == 21 ]]

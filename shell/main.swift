@@ -171,7 +171,11 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     /// The window itself stays an ordinary one, so its title bar is as solid as ever
     private let pane = NSVisualEffectView()
     private var paper: NSColor = .black
+    #if TESTING
+    private let plain = false     // the tests switch it themselves, whatever this Mac is set to
+    #else
     private var plain: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    #endif
     func clear(_ on: Bool) {
         guard pane.isHidden == on else { return }
         pane.isHidden = !on
