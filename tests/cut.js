@@ -4,7 +4,7 @@ const file=async name=>{const l=await Mac.send({do:'peek',name}),b=await createI
 const shown=()=>{const c=$('picB');return c.getContext('2d').getImageData(0,0,c.width,c.height);};
 const check=async(name,t)=>{const f=await file(name),v=shown(),rgb=result.rgb,k=Math.max(1,Math.floor(f.width/v.width)),W=result.rgb.width;let off=0,wrong=0,seen=0;for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++){const i=(y*f.width+x)*4,q=(Math.min(v.height-1,y/k|0)*v.width+Math.min(v.width-1,x/k|0))*4;if(f.data[i+3]!==v.data[q+3])off++;if(f.data[i+3]){seen++;if(!ui.open){const j=(y*W+x)*3;if(f.data[i]!==rgb.bytes[j]||f.data[i+1]!==rgb.bytes[j+1]||f.data[i+2]!==rgb.bytes[j+2])wrong++;}}}
  ok(!off&&!wrong&&seen>0&&seen<f.width*f.height&&f.width===sensorSize().w,t,[off,wrong,seen,f.width,v.width].join());return seen;};
-fromMac('export',{});await said(/^Saved/);const plain=await file('001_dusk_databand.png');ok(plain.data.every((v,i)=>i%4!==3||v===255),'Export Picture has no holes, as before');
+fromMac('export',{});await said(/^Saved/);const plain=await file('001_dusk_ohp.png');ok(plain.data.every((v,i)=>i%4!==3||v===255),'Export Picture has no holes, as before');
 fromMac('damage',{});await full();ok($('cap').lastChild.textContent==='Export Damage','the button says what it saves');
 hush();await tap($('cap').lastChild);await said(/^Saved/);const a=await check('001_dusk_damage.png','the file has the pixels of the view, and holes elsewhere');await shot('view');
 DB.dmgT=25;await wait(100);hush();fromMac('exportCut',{});ok(await said(/^Saved/),'saved again',$('toast').textContent);const b=await check($('toast').textContent.slice(6,-1),'a higher threshold leaves more out');ok(b<a,'fewer pixels',a+' '+b);

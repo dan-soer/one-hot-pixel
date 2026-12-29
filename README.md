@@ -1,11 +1,11 @@
-# databand2001.00
+# One Hot Pixel
 
 Build a small digital camera on a workbench, damage it, and send pictures through.
 
-- `./build.sh` makes `build/databand2001.00.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
+- `./build.sh` makes `build/One Hot Pixel.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
 - `./tests/run.sh` drives the real window, in the background, and saves screenshots to `build/test-out/`.
 - `./tests/run.sh speed` measures how fast the window reacts. A click should show within 25 ms.
-- `./release.sh` packs `build/databand2001.00.dmg` and says what still stands in the way of publishing it. `--mac-fonts` leaves the four fonts out and packs `build/databand2001.00-mac-fonts.dmg`; `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
+- `./release.sh` packs `build/One Hot Pixel.dmg` and says what still stands in the way of publishing it. `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
 
 | Folder | Contents |
 |---|---|
@@ -14,19 +14,27 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 | | `project.js` saves and opens projects and brings back unsaved work, `check.js` reads files from strangers: only what a camera can have gets through |
 | `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and the heat on the sensor (they only move or take away what the picture has, nothing is painted on), `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
 | | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks, `rewire.js` lets you plug wires inside a part in elsewhere. `glue.js` connects them |
-| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts, `manual.js` the manual |
-| `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
+| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts, `manual.js` the manual, `flame.js` the logo that flickers |
+| `tools/` | `logo/` holds the drawings of the logo and the app icon (one each for large, small and 16 px), `read-me-first.txt` goes into the package |
 | `tests/` | the test run and its test-only additions |
 
 ## Fonts
 
-The four fonts lie in `ui/fonts/` and are not part of the repository, because their licences do not allow handing them on. Without them the app uses the fonts of the Mac. The app must not be shared before there is an app licence for Diatype Mono, and the ones for Golf and KMR Melange are cleared.
+Kode Mono for labels, Schibsted Grotesk for text, JetBrains Mono for numbers. All three are under the SIL Open Font License, their licences lie beside them in `ui/fonts/` and go into the app.
+
+## The first name
+
+The app was called databand2001.00. Projects ending in `.databand` still open and are saved in their place. The bundle identifier and the inner `databand://` address keep the old name so that settings survive, and so does the first word of every project file. Whoever has an Application Support folder `databand2001.00` keeps using it, because unsaved work names its files by their full path.
+
+## Glass
+
+`View > Glass Workbench` and `Glass Digital Side` let the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
 
 ## Projects and devices
 
-A project (`.databand`) is one file: the pictures as they were opened, then all variants and the bench as JSON, then 16 bytes with the version. It holds the whole folder up to 300 MB, above that only the pictures some variant uses. A device (`.dbdevice`) is JSON: parts, damage, creator, note and what it is based on, never a picture. Both carry a version number.
+A project (`.ohp`) is one file: the pictures as they were opened, then all variants and the bench as JSON, then 16 bytes with the version. It holds the whole folder up to 300 MB, above that only the pictures some variant uses. A device (`.dbdevice`) is JSON: parts, damage, creator, note and what it is based on, never a picture. Both carry a version number.
 
-Unsaved work is written every 1.5 seconds to `~/Library/Application Support/databand2001.00/Recovery` and comes back by itself after a crash. If bringing it back crashes the app as well, it asks the next time. The devices of the shelf lie in `Devices` beside it.
+Unsaved work is written every 1.5 seconds to `~/Library/Application Support/One Hot Pixel/Recovery` and comes back by itself after a crash. If bringing it back crashes the app as well, it asks the next time. The devices of the shelf lie in `Devices` beside it.
 
 ## Keyboard
 

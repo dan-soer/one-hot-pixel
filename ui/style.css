@@ -1,17 +1,17 @@
-@font-face{font-family:Golf;src:url(fonts/Golf3-FE-digitale.otf)}
-@font-face{font-family:Melange;src:url(fonts/KMRMelangeGrotesk-Light.otf);font-weight:300}
-@font-face{font-family:Melange;src:url(fonts/KMRMelangeGrotesk-Medium.otf);font-weight:500}
-@font-face{font-family:Dia;src:url(fonts/ABCDiatypeGreekMono-Regular-Trial.otf)}
-:root{--y:#ffbc00;--r:#e63825;--golf:Golf,Melange,sans-serif;--sans:Melange,-apple-system,sans-serif;--mono:Dia,ui-monospace,Menlo,monospace;--z:.8;--cz:.75}
+/* the sizes are adjusted so that names fit where they are drawn */
+@font-face{font-family:Kode;src:url(fonts/KodeMono.ttf);font-weight:400 700;size-adjust:93%}
+@font-face{font-family:Schib;src:url(fonts/SchibstedGrotesk.ttf);font-weight:400 900}
+@font-face{font-family:JB;src:url(fonts/JetBrainsMono.ttf);font-weight:100 800;size-adjust:96%}
+:root{--y:#ffbc00;--r:#e63825;--golf:Kode,ui-monospace,monospace;--sans:Schib,-apple-system,sans-serif;--mono:JB,ui-monospace,Menlo,monospace;--z:.8;--cz:.75}
 /* two inks, black and blue, on dark or light paper. Greys stay grey in both; yellow only marks what is chosen or carries a signal */
 [data-theme=dark]{--bench:#141414;--p:#333;--f:#3e3e3e;--m:#565656;--w:#1d1d1d;--k:#cfcfcf;--tx:#ededed;--mu:#9a9a9a;--ln:#2e2e2e;--v:#8a8a8a;--line:#191919;--up:#2a2a2a;--sh:rgba(0,0,0,.6);--cable:#c4c4c4;--sig:#ffbc00;--foc:var(--y);--ik:#0d0d0d;--dot:#343434;--lab:#8d8d8d;--crack:#0b0b0b}
 [data-theme=light]{--bench:#fbfbfb;--p:#fff;--f:#f6f5f1;--m:#e4e2dc;--w:#f4f4f4;--k:#1a1a1a;--tx:#111;--mu:#666;--ln:#d4d4d4;--v:#1a1a1a;--line:#fbfbfb;--up:#ececec;--sh:rgba(0,0,0,.2);--cable:#1a1a1a;--sig:#b98500;--foc:#111;--ik:#111;--dot:#cfcfd4;--lab:#7d7d7d;--crack:#111}
-[data-ink=blue]{--y:#ffdc73}
-[data-ink=blue][data-theme=dark]{--k:#a9b9ff;--cable:#a9b9ff;--sig:#ffdc73;--v:#7f90dd;--lab:#8b93b8}
+[data-ink=blue]{--y:#ffc933}
+[data-ink=blue][data-theme=dark]{--k:#7089ff;--cable:#7089ff;--sig:#ffc933;--v:#5570f0;--lab:#8c9cf0}
 [data-ink=blue][data-theme=light]{--k:#1342ff;--cable:#1342ff;--sig:#1342ff;--v:#1342ff;--ik:#1342ff;--m:#dde4ff;--f:#f7f8fd;--w:#eef1ff;--dot:#c9d0ee;--lab:#5f77d8;--crack:#1342ff;--foc:#1342ff}
 /* faces with depth: hi faces you, md is its side. The right half is a black device in both themes */
 [data-theme=dark]{--hi:#363636;--md:#232323;--ink:#080808;--o:#a9a9a9;--dr:#1b1b1b}[data-theme=light]{--hi:#fff;--md:#ecebe7;--ink:#1a1a1a;--o:#1a1a1a;--dr:#f6f5f2}
-[data-ink=blue][data-theme=dark]{--o:#8f9de0}[data-ink=blue][data-theme=light]{--o:#1342ff;--ink:#1342ff;--md:#e6eaff;--dr:#f7f8fd}
+[data-ink=blue][data-theme=dark]{--o:#6b84fa}[data-ink=blue][data-theme=light]{--o:#1342ff;--ink:#1342ff;--md:#e6eaff;--dr:#f7f8fd}
 .scr{--y:#ffbc00;color:var(--tx);background-color:var(--bench)}.scr[data-theme=dark]{--bench:#0a0a0a;--line:#0a0a0a;--up:#292929;--hi:#292929;--md:#161616;--o:#8f8f8f;--lab:#a6a6a6;--tx:#f0f0f0;--mu:#9a9a9a}
 /* the small dotted squares and the dotted lines that lead from a word to its value */
 :root{--dz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12'%3E%3Cpath d='M0 0h1v1h-1zM4 0h1v1h-1zM8 0h1v1h-1zM2 2h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM8 4h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM8 8h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM10 10h1v1h-1z'/%3E%3C/svg%3E")}
@@ -37,10 +37,15 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;padding:
 #help{position:absolute;right:10px;bottom:10px;z-index:3}
 /* drawers rise from the line at the bottom */
 .drawer{position:absolute;bottom:0;background:var(--line);border-top:1px solid var(--ln);z-index:9}#shelf{background:var(--dr);border-top:1px solid var(--o);left:0;width:var(--sp,58%);display:flex;align-items:center;gap:2px;height:118px;padding:8px 10px;overflow-x:auto;scrollbar-width:thin}#tree,#folder{border:0}#tree{right:0;left:calc(var(--sp,58%) + 2px);height:var(--th,224px);overflow:auto;scrollbar-width:thin}
-.item{flex:0 0 auto;width:92px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:4px 2px;touch-action:none;cursor:grab;font:10.5px/1.1 var(--golf)}.item:hover{background:var(--up)}.item .art{width:66px;height:44px}.item span{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.empty{color:var(--mu);padding:0 12px}#shelf.dev .item{width:104px}#shelf.dev .art{width:78px;height:52px}.usb{display:flex;flex-direction:column;gap:4px;margin-left:auto;position:sticky;right:0;background:var(--dr);padding-left:8px}
+.item{flex:0 0 auto;width:92px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:4px 2px;touch-action:none;cursor:grab;font:10.5px/1.1 var(--golf)}.item:hover{background:var(--up)}.item .art{width:66px;height:44px}.item span{max-width:94px;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.empty{color:var(--mu);padding:0 12px}#shelf.dev .item{width:104px}#shelf.dev .art{width:78px;height:52px}.usb{display:flex;flex-direction:column;gap:4px;margin-left:auto;position:sticky;right:0;background:var(--dr);padding-left:8px}
 #treeIn{position:relative}.vt{position:absolute;width:122px;text-align:left;touch-action:none;font:9.5px/1 var(--golf);color:var(--lab);text-transform:uppercase}.vt i{display:block;position:relative;width:96px;height:64px;outline:1px solid var(--o);background:var(--up);margin-bottom:7px}.vt canvas{width:100%;height:100%;display:block;pointer-events:none}.vt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vt:hover,.vt.cur{color:var(--tx)}.vt:hover i,.vt.cur i{outline-color:var(--tx)}.vt.cur i::after,.fi.cur i::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-4px;height:3px;background:var(--y)}.vt.cur.hand i{outline-style:dashed}.vt.left i::before{content:"";position:absolute;inset:-5px;border:1px dashed var(--mu)}#treeIn svg{position:absolute;inset:0;overflow:visible;pointer-events:none}#treeIn path{fill:none;stroke:var(--o);stroke-width:1.2}
 /* the picture */
-#left{background-color:var(--bench)}#right{position:relative;min-width:0}#logo{position:absolute;top:10px;left:12px;height:38px;z-index:4;pointer-events:none}
+#left{background-color:var(--bench)}#right{position:relative;min-width:0}#logo{position:absolute;top:6px;left:4px;width:44px;height:44px;z-index:4;color:#ffc933}[data-theme=light]>#logo{color:#3f60f5}#logo svg{display:block;width:44px;height:44px;fill:currentColor}
+/* glass: only the empty background lets the desktop through. --bench itself stays solid, sockets and cables are drawn with it */
+:root[data-glass],[data-glass] body{background:none}[data-glass~=left] #left{background-color:color-mix(in srgb,var(--bench) 62%,transparent)}[data-glass~=left] #bench{background-color:transparent}[data-glass~=right] #right{background-color:color-mix(in srgb,var(--bench) 62%,transparent)}
+[data-glass~=right] :is(#frame,#scopes figure){background:var(--bench)}
+/* small grey words need more strength there */
+[data-glass~=left][data-theme=dark] #left{--dot:#6c6c6c}[data-glass~=left][data-theme=light] #left{--dot:#8f8f96}[data-glass~=left] #figL{color:var(--tx)}[data-glass~=right] #right{--lab:#d6d6d6;--mu:#cfcfcf;--o:#b4b4b4}[data-glass~=right] #right[data-theme=light]{--lab:#333;--mu:#333;--o:#1a1a1a}
 #stage{position:absolute;inset:0;overflow:hidden;touch-action:none}#frame{position:absolute}#frame canvas{position:absolute;inset:0;width:100%;height:100%}#under{opacity:0;transition:opacity .12s}#under.on{opacity:.4}
 #rim{position:absolute;border:1px solid var(--o);pointer-events:none}
 #cap{position:absolute;display:flex;align-items:center;height:20px;font:10.5px/1 var(--mono);color:var(--lab);white-space:nowrap}#cap>div{flex:1;display:flex;align-items:baseline;min-width:0;margin-right:12px;pointer-events:none}#cap .lead0{margin-bottom:1px}#cap em{font:300 14px/20px var(--sans);color:var(--tx);overflow:hidden;text-overflow:ellipsis}
@@ -65,7 +70,7 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;padding:
 #job{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:80;background:var(--tx);color:var(--bench);padding:6px 8px 6px 14px;display:flex;gap:14px;align-items:center;font-variant-numeric:tabular-nums}#job[hidden]{display:none}#toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:80;background:var(--tx);color:var(--bench);padding:8px 14px;max-width:460px}#big{position:fixed;inset:0;z-index:90;background:#000;width:100vw;height:100vh;object-fit:contain}
 /* thinner lines and two greys for the drawings of the app */
 .a-body{fill:var(--p);stroke-width:1.700}.a-well{fill:var(--w);stroke-width:1.100}.zbox{fill:var(--p);stroke-width:1.100}.a-face{fill:var(--f);stroke-width:1.100}.a-metal,.a-gold{fill:var(--m);stroke-width:.9}.a-screen{fill:var(--w);stroke-width:1.100}.a-line,.a-sig,.a-sigc,.a-dash,.a-trace2{stroke-width:1.300}.a-grid{stroke-width:.5}.a-h{stroke-width:.6;opacity:.45}.a-inkfill{fill:var(--ik)}.a-y{stroke-width:1.100}.ink .a-inkfill{fill:#111}.a-sig{stroke-width:3}.a-dark{stroke-width:.8;opacity:.6}.trc{stroke-width:5}.tr{stroke-width:2.500}.bw .w{stroke-width:1.700}
-.ink{--k:#111}.a-y+.ink .a-line{stroke:#111}
+[data-theme=dark] .flagd .t{fill:var(--tx)}.ink{--k:#111}.a-y+.ink .a-line{stroke:#111}
 .art .a-body{stroke-width:calc(1.250px*var(--z))}.art .a-face,.art .a-line,.art .a-y,.art .a-screen,.art .a-trace2{stroke-width:calc(.9px*var(--z))}.art .a-metal,.art .a-cutl{stroke-width:calc(.7px*var(--z))}.art .a-grid,.art .a-h{stroke-width:calc(.55px*var(--z))}.art .a-inkfill{stroke:none}.item .art *{stroke-width:.75px}.item .art .a-body{stroke-width:1px}.item .art .a-grid,.item .art .a-h{stroke-width:.4px}.item .art .a-inkfill{stroke:none}
 .near .big *{vector-effect:non-scaling-stroke}.t{font-family:var(--golf);font-size:11.500px}.t.val{font-family:var(--mono);font-size:12px}.t.sm,.t.sm2{font-size:10px}.t.zl{font-weight:400}.a-txt,.num .t,.hxr,.hxh,[data-h=byte] .t{font-family:var(--mono);font-weight:400}
 .b-sensor .mark{display:none}.latent{display:none}.areahit{stroke-width:1.200}.opt .a-face{fill:var(--f)}.opt.on .a-face,.opt.on rect{fill:var(--k)}.opt.on .t{fill:var(--p)}.opt.on .a-line{stroke:var(--p)}.dial.idle{opacity:.35}.dial.over{opacity:.5}.a-rng{fill:none;stroke:var(--k);stroke-width:1;opacity:.6}.ptr{stroke:var(--k);stroke-width:2.200;stroke-linecap:round}.a-zero{stroke:var(--k);stroke-width:1}.a-dkbg{fill:var(--w)}.wv.in{opacity:.55}

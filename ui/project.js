@@ -16,9 +16,9 @@ const Project=(function(){
 
  /* ---------- saving */
  const post=async(url,b)=>{const r=await fetch(url,{method:'POST',body:b});if(!r.ok)throw Error(await r.text()||'The file could not be written.');};
- const title=()=>doc?doc.name.replace(/\.databand$/i,''):null;
+ const title=()=>doc?doc.name.replace(/\.(ohp|databand)$/i,''):null;
  async function save(as){if(busy)return false;busy=true;let t=null;
-  try{const q=collect(),mark=app.sig(),nm=(title()||app.name())+'.databand';t=await Mac.send({do:'save',name:nm,project:as||!doc?null:doc.id});if(!t)return false;
+  try{const q=collect(),mark=app.sig(),nm=(title()||app.name())+'.ohp';t=await Mac.send({do:'save',name:nm,project:as||!doc?null:doc.id});if(!t)return false;
    const w=setTimeout(()=>app.say('Saving…'),700),lost=[];let all=0;
    for(const e of q.items)if(!e.gen){e.size=e.size||await e.get().then(f=>f.size,()=>0);all+=e.size;}
    const whole=all<=FOLDER;let pos=8;await post('/piece/'+t.id,enc.encode(MAGIC));q.json.media=[];
@@ -35,7 +35,7 @@ const Project=(function(){
   }catch(e){if(t)Mac.send({do:'drop',id:t.id});app.say('Could not save: '+e.message);return false;}finally{busy=false;}}
 
  /* ---------- opening */
- const PROBLEM={newer:'This project was made with a newer version of databand.'};
+ const PROBLEM={newer:'This project was made with a newer version of One Hot Pixel.'};
  /* read(from, length) gives bytes */
  async function unpack(size,read,src){if(size<24)throw Error();const head=new TextDecoder().decode(await read(0,8)),t=await read(size-16,16),v=new DataView(t),n=v.getUint32(4,true);
   if(head!==MAGIC||new TextDecoder().decode(new Uint8Array(t,8))!==MAGIC||n>200e6||n>size-24)throw Error();if(v.getUint32(0,true)>VERSION)throw Error('newer');

@@ -1,2 +1,0 @@
-/* Added by "release.sh --mac-fonts": the Mac's own font is wider than Golf, so the names in the drawers get smaller */
-.item{width:98px;font-size:9.5px}.item span{max-width:98px;letter-spacing:0}

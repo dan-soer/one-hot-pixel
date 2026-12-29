@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>databand2001.00</string>
-<key>CFBundleDisplayName</key><string>databand2001.00</string>
+<key>CFBundleName</key><string>One Hot Pixel</string>
+<key>CFBundleDisplayName</key><string>One Hot Pixel</string>
 <key>CFBundleIdentifier</key><string>local.databand2001</string>
-<key>CFBundleExecutable</key><string>databand2001</string>
+<key>CFBundleExecutable</key><string>OneHotPixel</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2001.00</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>
-<key>CFBundleTypeName</key><string>databand Project</string>
+<key>CFBundleTypeName</key><string>One Hot Pixel Project</string>
 <key>CFBundleTypeRole</key><string>Editor</string>
 <key>CFBundleTypeIconFile</key><string>AppIcon</string>
 <key>LSHandlerRank</key><string>Owner</string>
@@ -25,19 +25,19 @@
 <key>LSHandlerRank</key><string>None</string>
 <key>LSItemContentTypes</key><array><string>public.image</string><string>public.movie</string><string>public.folder</string></array>
 </dict><dict>
-<key>CFBundleTypeName</key><string>databand Device</string>
+<key>CFBundleTypeName</key><string>One Hot Pixel Device</string>
 <key>CFBundleTypeRole</key><string>Editor</string>
 <key>LSHandlerRank</key><string>Owner</string>
 <key>LSItemContentTypes</key><array><string>local.databand2001.device</string></array>
 </dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
 <key>UTTypeIdentifier</key><string>local.databand2001.project</string>
-<key>UTTypeDescription</key><string>databand Project</string>
+<key>UTTypeDescription</key><string>One Hot Pixel Project</string>
 <key>UTTypeConformsTo</key><array><string>public.data</string></array>
-<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>databand</string></array></dict>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>ohp</string><string>databand</string></array></dict>
 </dict><dict>
 <key>UTTypeIdentifier</key><string>local.databand2001.device</string>
-<key>UTTypeDescription</key><string>databand Device</string>
+<key>UTTypeDescription</key><string>One Hot Pixel Device</string>
 <key>UTTypeConformsTo</key><array><string>public.json</string></array>
 <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>dbdevice</string></array></dict>
 </dict></array>

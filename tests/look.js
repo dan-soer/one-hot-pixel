@@ -1,6 +1,6 @@
 // Pictures of every screen, in both inks and on both papers.
 await idle();await shot('01-bench');
-ok(document.fonts.check('12px Golf')&&document.fonts.check('12px Dia'),'the fonts are there');
+ok(['Kode','Schib','JB'].every(f=>[...document.fonts].some(k=>k.family===f&&k.status==='loaded')),'the fonts are there');
 at('adc').p.z={gain:1,black:2,codes:3,hold:5};at('processor').p.z={demosaic:2,tone:3,chroma:4};DB.done();await idle();await shot('02-damaged');
 DB.openPart(at('adc').id);await idle();await wait(300);await shot('03-adc');
 DB.openPart(at('processor').id);await idle();await wait(300);await shot('04-processor');
