@@ -1,6 +1,7 @@
 // Trackpad, dials, the picture views, the screens on top, and bytes that must not change between versions.
 await idle();const vis=q=>{const e=el(q);return !!e&&!e.hidden&&e.getBoundingClientRect().width>0;},look=()=>{const m=$('world').getAttribute('transform').match(/-?[\d.]+/g).map(Number);return {x:m[0],y:m[1],z:m[2]};};
-{const a=look();await swipe2(300,500,12,-9);await until(()=>Math.abs(look().x-a.x)>40&&Math.abs(look().y-a.y)>30);await idle();const b=look();ok(b.z===a.z&&Math.abs(b.x-a.x)>40&&Math.abs(b.y-a.y)>30,'two fingers move the bench without zooming',JSON.stringify([a,b]));
+{const a=look();await swipe2(300,500,12,-9);const b=look();ok(b.z===a.z&&Math.abs(b.x-a.x)>40&&Math.abs(b.y-a.y)>30,'two fingers move the bench without zooming',JSON.stringify([a,b]));
+ {const dead=[];for(const p of [[40,30],[40,600],[300,435],[690,60],[690,525]]){const q=look();await swipe2(...p,6,0,4);if(look().x-q.x<10)dead.push(p.join('/'));await swipe2(...p,-6,0,4);}ok(!dead.length,'wherever they are on the bench',dead.join(' '));}
  const e=mid(part('sensor')),w0=(e[0]-look().x)/look().z;await pinch2(...e,1.6);const c=look();ok(c.z>b.z*1.5&&Math.abs((e[0]-c.x)/c.z-w0)<2,'a pinch zooms towards the pointer',c.z);await key('0');await wait(400);ok(Math.abs(look().z-a.z)<.02,'0 shows the whole bench');}
 /* a dial turns at once, stops at once, one step back per turn */
 DB.openPart(at('clock').id);await idle();await wait(300);{const q='#parts .open [data-h="dial"]',id=at('clock').id,k=el(q).dataset.k,val=()=>node(id).p.d[k],v0=val(),u=DB.undoN,c=look(),m=mid(q);

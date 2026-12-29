@@ -2,8 +2,10 @@ name: Tests
 
 on:
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
         run: ./build.sh
       - name: Drive the window
         env:
-          JOBS: 1 # one window at a time: several at once make this small Mac miss clicks and frames
+          JOBS: 1 # one window at a time: with several at once this small Mac is too slow for the checks of speed
         run: ./tests/run.sh
       - name: Keep pictures and logs of a failed run
         if: failure()
