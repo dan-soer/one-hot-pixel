@@ -55,7 +55,7 @@ const keyW=c=>Math.min(97,440/c);
 const rackX=(i,k)=>5*((k===3?33:26)+i*(k===3?27:22.7));
 const DIAL={clock:{frequency:[180,282,.82],phase:[420,282,.82]},adc:{gain:[181,88,.8,'v'],black:[336,88,.8,'v'],bits:[491,88,.8,'v'],reference:[336,262,.8,'v']},
  /* between two stills there is only one round dial, so it stands in the middle */
- video:{get pull(){return stills()?[300,284,1]:[230,288,.82];},residual:[370,288,.82],passes:0},fat:{size:0},board:Object.fromEntries(Array.from({length:8},(_,i)=>['lag'+i,0])),waveform:{start:0,end:0}};
+ video:{get pull(){return stills()?[300,277,1]:[230,288,.82];},residual:[370,288,.82],passes:0},fat:{size:0},board:Object.fromEntries(Array.from({length:8},(_,i)=>['lag'+i,0])),waveform:{start:0,end:0}};
 /* the parts that hear the picture as sound can take its bytes in two orders */
 const sorts=t=>PARTS[t].g==='fx'||t==='waveform';
 const stills=()=>typeof curMedia==='function'&&!!S&&curMedia().frames<2;

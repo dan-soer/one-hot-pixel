@@ -2,7 +2,7 @@
 const Mac=(function(){
  const h=window.webkit.messageHandlers.databand,send=m=>h.postMessage(m);
  /* files the person picked, as File objects, one at a time so a large folder does not fill the memory */
- async function read(f){const r=await fetch('/file/'+f.id);if(!r.ok)throw Error(f.name);return new File([await r.arrayBuffer()],f.name);}
+ async function read(f){const r=await fetch('/file/'+f.id);if(!r.ok)throw Error((await r.text())||'“'+f.name+'” could not be opened. It may have been moved or deleted.');return new File([await r.arrayBuffer()],f.name);}
  /* a part of a project the person opened */
  async function slice(id,from,n){if(!n)return new ArrayBuffer(0);const r=await fetch(`/file/${id}/${from}/${n}`);if(!r.ok)throw Error(await r.text());return r.arrayBuffer();}
  const open=async kind=>{const r=await send({do:'open',kind}),l=r.files;l.empty=r.chosen&&!l.length;return l;};
