@@ -1,0 +1,28 @@
+databand2001.00
+Build your own little digital camera, and break it.
+
+Needs a Mac with macOS 14 or later, Apple or Intel.
+
+
+INSTALL
+
+1. Drag databand2001.00 onto the Applications folder beside it.
+2. Open it from Applications. macOS says it cannot check the app, because it is
+   not signed with an Apple developer account yet. Click Done, not Move to Trash.
+3. Open System Settings > Privacy & Security, scroll down to databand2001.00 and
+   click Open Anyway. Confirm once more.
+
+You only have to do this once.
+On macOS 14 it is shorter: right-click the app in Applications and choose Open.
+
+
+START
+
+Drop a picture, a folder or a clip on the window. Click a part to open it, click
+inside to damage it, right-click to repair it. Hold the Option key over anything
+to read what it does. The whole manual is under Help > Manual.
+
+Your original files are never changed. The app does not connect to the internet.
+
+
+Created by zweihuehner and dan.soer, with the help of Claude.
