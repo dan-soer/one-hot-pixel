@@ -51,7 +51,7 @@ enum Test {
             e.location = CGPoint(x: at().x, y: NSScreen.screens[0].frame.height - at().y)
             if let n = NSEvent(cgEvent: e) { h.web.scrollWheel(with: n) }
         case "key": // through the menu first, exactly like a key press
-            var f: NSEvent.ModifierFlags = []; if q["cmd"] as? Bool == true { f.insert(.command) }; if q["shift"] as? Bool == true { f.insert(.shift) }
+            var f: NSEvent.ModifierFlags = []; if q["cmd"] as? Bool == true { f.insert(.command) }; if q["shift"] as? Bool == true { f.insert(.shift) }; if q["alt"] as? Bool == true { f.insert(.option) }
             let c = q["key"] as! String
             for t in [NSEvent.EventType.keyDown, .keyUp] {
                 let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: f, timestamp: now, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: UInt16(q["code"] as? Int ?? 0))!

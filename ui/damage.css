@@ -23,3 +23,6 @@
 .art .d-redl{stroke-width:calc(1.5px*var(--z,1))}.art .d-edge,.art .d-crk,.art .d-gh,.art .d-arc{stroke-width:calc(.9px*var(--z,1))}.art .art .d-w0{stroke-width:calc(4px*var(--z,1))}.art .d-w1{stroke-width:calc(1.8px*var(--z,1))}.art .d-sol{stroke-width:calc(.8px*var(--z,1))}.art .d-ol,.art .d-curl{stroke-width:calc(.8px*var(--z,1))}.art .art .art .art .d-scuff{stroke-width:calc(1.200px*var(--z,1))}
 
 .art .d-fat2{stroke-width:calc(3.200px*var(--z,1))}
+/* cracks: hairlines, the open ones dark, a splinter's raw edge in red */
+.d-hair,.d-raw,.d-gap2{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.d-hair{stroke:var(--k);stroke-width:.7px;opacity:.85}.d-gap2{stroke:var(--p);stroke-width:4px}.d-void{fill:var(--crack);stroke:var(--k);stroke-width:.55px;vector-effect:non-scaling-stroke;stroke-linejoin:round}.d-raw{stroke:var(--r);stroke-width:1.6px}
+.art .d-hair,.art .d-void{stroke-width:.45px}.art .d-hair{opacity:.75}.art .d-raw{stroke-width:.9px}.art .d-gap2{stroke:none}

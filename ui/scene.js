@@ -41,7 +41,7 @@ const Scene=(function(){
   const id='m'+(++uid),cache=new Map();
   const it={id,name,kind,w,h,frames,generated:true,...extra,
    /* what a worker needs to have the same picture */
-   async parcel(){return {id,name,kind,w,h,frames,fps:it.fps,gen:it.gen,file:it.file,bmp:it.base&&await createImageBitmap(it.base)};},
+   async parcel(){return {id:it.id,name:it.name,kind,w,h,frames,fps:it.fps,gen:it.gen,file:it.file,bmp:it.base&&await createImageBitmap(it.base)};},
    canvas(f,scale){const k=f+'@'+scale;if(cache.has(k))return cache.get(k);const c=mk(Math.max(8,Math.round(w*scale)),Math.max(8,Math.round(h*scale)));draw(c,f);if(cache.size>70)cache.delete(cache.keys().next().value);cache.set(k,c);return c;},
    packet(f,scale){const c=it.canvas(f,scale);return c._p||(c._p=rgbOf(c));}};
   return it;

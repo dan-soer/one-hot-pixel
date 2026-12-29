@@ -1,54 +1,34 @@
-// Trackpad, dials, and the views and clips that get their data from the engine's own thread.
-const lastMap=()=>{const c=result.map.canvas;return sum(c.getContext('2d').getImageData(0,0,c.width,c.height).data);},drag0=p=>click(...p);
-await idle();
-{await swipe2(300,300,12,-9);await idle();ok(cam.k===1&&cam.x>40&&cam.y<-30,'two fingers move the whole bench without zooming',JSON.stringify(cam));
- const h=$('zHome').disabled;await key('\u001b',{code:53});ok(!h&&cam.x===0&&cam.y===0,'Escape brings the bench back');
- await swipe2(300,300,0,-400,12);await idle();const r=$('cards').querySelector('[data-node]').getBoundingClientRect();ok(r.bottom>60,'the bench cannot be pushed out of sight',r.bottom);closePart();await idle();}
-place('sensor');await idle();
-{const e=mid('[data-node] .face[aria-label*="CCD"]'),p0=benchPt({clientX:e[0],clientY:e[1]});await pinch2(...e,2);const p1=benchPt({clientX:e[0],clientY:e[1]});ok(cam.k>1.9&&Math.hypot(p0.x-p1.x,p0.y-p1.y)<2,'a pinch zooms towards the pointer',cam.k);
- await idle();const k=cam.k,x=cam.x;await swipe2(...e,-6,0);await idle();ok(cam.k===k&&cam.x<x,'two fingers move while zoomed, on top of a part too');await pinch2(...e,.2);await idle();ok(cam.k===1&&cam.x===0,'pinching all the way out shows the whole bench',JSON.stringify(cam));}
-const fx=place('distortion');await idle();openPart(fx.id);await idle();
-const kn=()=>document.querySelector('.work [data-h="dial"]'),val=()=>+kn().getAttribute('aria-valuenow'),first=S.nodes.find(k=>k.id===fx.id).p.d[kn().dataset.k];
-{document.activeElement.blur();const c0={...cam},H0=H.list.length,m=mid(kn());await swipe2(...m,0,3,5);await wait(40);const v=val();ok(v!==first,'a dial turns at once, without a click',first+' '+v);ok(cam.x===c0.x&&cam.y===c0.y&&cam.k===c0.k,'the bench stays put meanwhile');
- for(let i=0;i<6;i++)await Mac.send({do:'wheel',x:m[0],y:m[1],dx:0,dy:3,glide:i?2:1});await wait(40);ok(val()===v,'the dial stops when the fingers lift',v+' '+val());await wait(400);await idle();ok(H.list.length===H0+1,'one turn is one step back',H.list.length-H0);
- await swipe2(...mid(kn()),0,-3,5);ok(val()<v,'the other way turns it back',val());await key('z',{cmd:true,code:6});ok(val()===v,'⌘Z right after a turn takes back that turn',val()+' '+v);}
-{const m=mid(kn());await swipe2(m[0],m[1]-260,0,-4,3);await swipe2(...m,0,-2,3);ok(true,'moving across a dial');closePart();await idle();}
-const osc=placeInst('osc');await idle();openPart(osc.id);await idle();{const d=()=>document.querySelector('.work [data-h="dial"]'),a=d().getAttribute('aria-valuenow');await swipe2(...mid(d()),0,4,6);await wait(400);await idle();ok(d().getAttribute('aria-valuenow')!==a,'instrument dials turn the same way',a);}
-closePart();await idle();
-setView('damage');await idle();ok(/% of pixels changed/.test(ui.dmText)&&!/ 0\.0 %/.test(ui.dmText),'damage map',ui.dmText);
-ok(!$('dmgStyle').hidden,'the damage view offers its two looks');{const a=lastMap();await tap('[data-dmg="C"]');const t=ui.dmText,b=lastMap();ok(a!==b&&/% of pixels changed/.test(t)&&$('monitor').textContent.includes(t),'Relief draws another picture and keeps the share of changed pixels',t);
- setView('image');await idle();ok($('dmgStyle').hidden,'the switch is only there in the damage view');setView('damage');await idle();ok(lastMap()===b,'the choice is remembered');
- place('flash');await idle();{const f=S.nodes.find(k=>k.type==='flash');f.p.marks=[{k:'erase',x:.6,seed:3}];commit('f');ui.sel=f.id;openPart(f.id);await idle();ok(/% of the file changed, [\d,]+ of [\d,]+ bytes/.test(ui.dmText),'Relief works on file bytes',ui.dmText);}closePart();await idle();
- await tap('[data-dmg="A"]');ok(/changed/.test(ui.dmText),'and back to Print',ui.dmText);while(S.nodes.some(k=>k.type==='flash'))undo();await idle();}
-goto('v1');await idle();ok(/ 0\.0 %/.test(ui.dmText),'an untouched camera shows no damage at all',ui.dmText);undo();await idle();
-setView('hex');await idle();ok(document.querySelectorAll('#hexView b').length>60&&document.querySelectorAll('#hexView b.ch').length>0,'bytes');
-setView('compare');await idle();ok($('picB').width>100,'compare');setView('image');await idle();
-S.nodes.find(k=>k.type==='in').p.mode='raw';commit('raw');await idle();ok(result.ok,'raw reading',result.msg);undo();await idle();
-{const c=lastShown.getContext('2d').getImageData(0,0,60,60).data;for(let i=0;i<8;i++){S.nodes.find(k=>k.id===fx.id).p.d[Object.keys(S.nodes.find(k=>k.id===fx.id).p.d)[0]]=1+i*4;commit('t'+i);}await idle();const s=clone(S),r=await Render.run('back',s,0,1),a=r.canvas.getContext('2d').getImageData(0,0,300,300).data,b=lastShown.getContext('2d').getImageData(0,0,300,300).data;ok(a.every((v,i)=>v===b[i]),'after quick changes the monitor shows the last one');}
-useMedia(testClip().id);await idle();for(let i=0;i<150&&clip.out.filter(Boolean).length<48;i++)await wait(50);ok(clip.out.filter(o=>o&&o.ok).length===48,'a clip is worked out frame by frame',clip.out.filter(Boolean).length);
-play(true);await wait(700);play(false);ok(ui.frame>3,'and plays',ui.frame);await shot('clip');
-{place('fat');await idle();S.nodes.find(k=>k.type==='fat').p.d.size=1;commit('end');await idle();ok(result&&!result.ok&&!$('fault').hidden,'an unreadable file says so');undo();await idle();ok(result.ok,'and comes back');}
-
-useMedia(media[0].id);await idle();
-{place('video');await idle();const id=S.nodes.filter(k=>k.type==='video').pop().id;openPart(id);await idle();const d=()=>document.querySelector('.work [data-k="passes"]');await click(...mid(d().querySelectorAll('.arr')[4]));ok(node(id).p.d.passes===5,'between two stills, clicking the fifth arrow sets five passes',node(id).p.d.passes);await swipe2(...mid(d()),0,4,6);await wait(300);await idle();ok(node(id).p.d.passes>5,'and scrolling adds more',node(id).p.d.passes);closePart();await idle();}
-
-/* the bond wires */
-{const q=place('sensor');await idle();const id=S.nodes.filter(k=>k.type==='sensor').pop().id;openPart(id);await idle();const w=()=>node(id).p.wires,at=(x,y)=>{const m=boardEl().getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];},R0=[0,1,2,4];
- await drag2(at(407,srcY(0)),at(541,dstY(1)));ok(w().routes.join()==='0,0,2,4','pulling a wire from source R to output G: R feeds both, the others stay',w().routes.join());
- const g=[...document.querySelectorAll('.work .t')].some(t=>/R → G/.test(t.textContent));ok(g,'the output says where it gets its signal');
- await drag2(at(538,dstY(2)),at(541,dstY(0)));ok(w().routes.join()==='2,0,2,4','an output end put on another output gives that one the same source',w().routes.join());
- undo();await idle();await key('z',{cmd:true,code:6});ok(node(id).p.wires===undefined||w().routes.join()===R0.join(),'one step back each');
- {const c=()=>(w()||{cut:[]}).cut[1],l=[];for(let i=0;i<3;i++){await drag0(at(538,dstY(1)-(c()===2?15:0)));l.push(c());}ok(l.join()==='2,1,0','clicking a wire: loose, cut, whole',l.join());}
- closePart();await idle();}
-{const r=await through(oldDevice(['wireR'])),only=c=>{let n=[0,0,0];r.forEach((v,i)=>{if(v!==synth.bytes[i])n[i%3]++;});return n;};const c=only();ok(c[0]>100&&!c[1]&&!c[2],'a signal on wire R changes red bytes and no others',c.join());
- const am=oldDevice(['wireR']);am.nodes.push({id:'a1',type:'amp',p:{seed:0,d:Object.fromEntries(PARTS.amp.dials.map(k=>[k[0],k[4]]))}});am.patch=[{id:'c0',from:'i0',to:'a1',port:'in'},{id:'c1',from:'a1',to:'n2',port:'wireR'}];const x=await through(am);let n=[0,0,0];x.forEach((v,i)=>{if(v!==synth.bytes[i])n[i%3]++;});ok(n[0]>100&&!n[1]&&!n[2]&&sum(x)!==sum(r),'an amplifier in between changes red more or less, still only red',n.join());
- const old=[[['clock'],{},'757843280/2155877551'],[['readout'],{},'3495801177/4102247486'],[['charge'],{},'2770411750/858908690'],[['clock','readout','charge'],{},'3274617784/924035318'],[['clock','charge'],{wires:{routes:[1,0,2,3],cut:[0,1,0,0]},marks:[{k:'dead',x:.3,y:.4,seed:4},{k:'scratch',seed:9,pts:[[.2,.3],[.5,.8]]}]},'3441064856/963432977'],[[],{},'3236519484/2816058152']],bad=[];
- for(const [p,e,want] of old){const got=sum(await through(oldDevice(p,e)));if(got!==want)bad.push(p.join('+')+' '+got);}ok(!bad.length,'devices saved before give the same bytes as they did in main',bad.join(' | '));}
-
-/* help */
-{const el=$('helpBox'),r0=el.getBoundingClientRect();ok(document.querySelectorAll('.how').length===0&&el.hidden,'one help button only, closed at first');await tap('#help');const a=el.getBoundingClientRect();ok(!el.hidden&&a.width>200&&a.right<=innerWidth&&a.bottom<=innerHeight&&a.top>=0,'help opens inside the window',JSON.stringify(a));
- place('adc');await idle();drawAll();await idle();const id=S.nodes.filter(k=>k.type==='adc').pop().id,b=el.getBoundingClientRect();ok(el===$('helpBox')&&!el.hidden&&a.x===b.x&&a.bottom===b.bottom,'it survives redraws in the same place');
- openPart(id);await idle();ok($('helpPart').textContent.startsWith(PARTS.adc.name),'it tells how the part in front works',$('helpPart').textContent.slice(0,30));const c0={...cam};await tap('#help');ok(el.hidden&&cam.k===c0.k&&cam.y===c0.y,'it closes, and nothing else moves');
- await key('?');ok(!el.hidden,'? opens it');await key('\u001b',{code:53});ok(el.hidden&&ui.open===id,'Escape closes help first, not the part');
- await Mac.send({do:'size',w:960,h:600});await wait(300);await idle();await tap('#help');const d=el.getBoundingClientRect();ok(d.top>=0&&d.bottom<=innerHeight,'it fits the smallest window');setView('damage');await idle();const B=$('monBar');ok(B.scrollWidth<=B.clientWidth,'the damage switch fits there too',B.scrollWidth+' '+B.clientWidth);await tap('#help');ok(el.hidden,'and closes');}
+// Trackpad, dials, the picture views, the screens on top, and bytes that must not change between versions.
+await idle();const vis=q=>{const e=el(q);return !!e&&!e.hidden&&e.getBoundingClientRect().width>0;},look=()=>{const m=$('world').getAttribute('transform').match(/-?[\d.]+/g).map(Number);return {x:m[0],y:m[1],z:m[2]};};
+{const a=look();await swipe2(300,500,12,-9);const b=look();ok(b.z===a.z&&Math.abs(b.x-a.x)>40&&Math.abs(b.y-a.y)>30,'two fingers move the bench without zooming',JSON.stringify([a,b]));
+ const e=mid(part('sensor')),w0=(e[0]-look().x)/look().z;await pinch2(...e,1.6);const c=look();ok(c.z>b.z*1.5&&Math.abs((e[0]-c.x)/c.z-w0)<2,'a pinch zooms towards the pointer',c.z);await key('0');await wait(400);ok(Math.abs(look().z-a.z)<.02,'0 shows the whole bench');}
+/* a dial turns at once, stops at once, one step back per turn */
+DB.openPart(at('clock').id);await idle();await wait(300);{const q='#parts .open [data-h="dial"]',id=at('clock').id,k=el(q).dataset.k,val=()=>node(id).p.d[k],v0=val(),u=DB.undoN,c=look(),m=mid(q);
+ await swipe2(...m,0,3,6);await wait(300);const v=val();ok(v!==v0,'a dial turns by scrolling, without a click',v0+' '+v);ok(JSON.stringify(look())===JSON.stringify(c),'the bench stays put');for(let i=0;i<6;i++)await Mac.send({do:'wheel',x:m[0],y:m[1],dx:0,dy:3,glide:i?2:1});await wait(300);ok(val()===v,'it stops when the fingers lift',v+' '+val());await wait(300);await idle();ok(DB.undoN===u+1,'one turn is one step back',DB.undoN-u);
+ await right(q);await idle();ok(val()===(def(node(id)).dials.find(d=>d[0]===k)[4]),'the right button sets it back',val());await key('z',{cmd:true,code:6});ok(val()===v,'⌘Z brings it back',val());await drag2(m,[m[0],m[1]-40]);ok(val()!==v,'dragging turns it too',val());}
+DB.leave();await idle();await wait(300);
+/* views */
+fromMac('damage',{});await idle();{const a=()=>{const d=$('picB').getContext('2d').getImageData(0,0,$('picB').width,$('picB').height).data,s=$('pic').getContext('2d').getImageData(0,0,$('pic').width,$('pic').height).data;let c=0,same=true;for(let i=3;i<d.length;i+=4)if(d[i]){c++;if(d[i-1]!==s[i-1]||d[i-2]!==s[i-2]||d[i-3]!==s[i-3])same=false;}return [c,same];};
+ const t=DB.dmgT,[c,same]=a();ok(c>100&&c<$('pic').width*$('pic').height,'Damage shows only the pixels that were hit',c);ok(same,'in their real colours');await swipe2(...mid('#frame'),0,-40,6);await wait(100);ok(DB.dmgT>t&&a()[0]<c,'scrolling shows fewer',DB.dmgT+' '+a()[0]);await swipe2(...mid('#frame'),0,60,8);ok(DB.dmgT<t,'or more');
+ const f=mid('#frame');await M('down',...f);await wait(300);ok(+getComputedStyle($('under')).opacity>.05,'holding the mouse shows the whole picture');await M('up',...f);await wait(300);ok(+getComputedStyle($('under')).opacity<.02,'letting go hides it');}
+fromMac('relief',{});await idle();ok(vis('#picB')&&$('picB').width===900,'Relief is a view of its own');
+fromMac('hex',{});await idle();{const l=$('bytes');ok(l.textContent.length>400&&l.querySelectorAll('b').length>10,'Bytes, with the changed ones marked',l.querySelectorAll('b').length);const a=l.textContent;await swipe2(...mid('#bytes'),0,-40,5);ok(l.textContent!==a,'they scroll');}
+fromMac('image',{});await idle();
+/* histogram, vectorscope, audio wave */
+{const f=()=>el('#frame').getBoundingClientRect(),s=()=>el('#scopes').getBoundingClientRect();for(const [k,name] of [['g','Histogram'],['v','Vectorscope'],['a','Audio wave']]){await key(k);ok(vis('#scopes')&&[...document.querySelectorAll('#scopes figure')].some(q=>q.offsetWidth>0),name+' on');}
+ ok(document.querySelectorAll('#scopes figure').length===3,'all three side by side');const ink=[...document.querySelectorAll('#scopes canvas')].map(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let q=0;for(let i=3;i<d.length;i+=4)if(d[i])q++;return q;});ok(ink.every(q=>q>200),'and drawn',ink.join());ok(f().top>=s().bottom,'the picture stands below them',f().top+' '+s().bottom);
+ await Mac.send({do:'size',w:960,h:600});await idle();fromMac('tree',{});await idle();ok(f().top>=s().bottom&&f().height>90,'in the smallest window with the tree open too',f().top+' '+s().bottom+' '+f().height);fromMac('tree',{});for(const k of 'gva')await key(k);ok(!vis('#scopes'),'and off again');await Mac.send({do:'size',w:1360,h:820});await idle();}
+/* zooming in the picture */
+{const w=()=>el('#frame').getBoundingClientRect().width,a=w();await pinch2(...mid('#frame'),2);ok(w()>a*1.8,'pinching zooms the picture');await pinch2(...mid('#frame'),.2);ok(Math.abs(w()-a)<2,'and back');}
+/* the lines that move */
+{const x=()=>$('right').getBoundingClientRect().x,a=x(),y=innerHeight-20;await drag2([a-1,y],[a-160,y]);ok(a-x()>120,'the line between bench and picture moves, down to the bottom edge',a+' '+x());const b=getComputedStyle($('split')).width;ok(true,b);await drag2([x()-1,300],[a,300]);fromMac('tree',{});await wait(200);const t=()=>el('#edge').getBoundingClientRect().y,c=t(),m=mid('#edge');await drag2(m,[m[0],m[1]-90]);ok(c-t()>70,'the upper edge of the tree moves',c+' '+t());await drag2(mid('#edge'),m);fromMac('tree',{});}
+/* tips and cards */
+{const [x,y]=mid(part('adc'));dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y}));await wait(700);ok(vis('#tip')&&/A\/D Converter/i.test($('tip').textContent),'resting on a part tells what it is',$('tip').textContent.slice(0,40));DB.setAlt(true);await wait(300);ok(vis('#card')&&!vis('#tip'),'Option opens the card');DB.setAlt(false);ok(!vis('#card'),'letting go closes it');}
+/* after quick changes the last one counts */
+{const id=at('clock').id;for(let i=0;i<8;i++){node(id).p.d.frequency=100+i*9;DB.done();}await idle();const r=await Render.run('back',clone(S),1),b=$('pic').getContext('2d').getImageData(0,0,300,300).data,c=document.createElement('canvas');c.width=r.image.width;c.height=r.image.height;c.getContext('2d').putImageData(r.image,0,0);ok(sum(c.getContext('2d').getImageData(0,0,300,300).data)===sum(b),'after quick changes the picture shows the last one');}
+/* a fully broken part still lets something of the picture through */
+{const p=JSON.stringify(at('adc').p);at('adc').p.z={hold:5};DB.done();await idle();const b=result.rgb.bytes,s=new Set;for(let i=0;i<b.length;i+=997)s.add(b[i]);ok(s.size>40,'Sample & Hold at its worst is not black',s.size);at('adc').p=JSON.parse(p);DB.done();await idle();}
+/* bytes that must stay as they are */
+{const r=await through(oldDevice(['wireR'])),c=[0,0,0];r.forEach((v,i)=>{if(v!==synth.bytes[i])c[i%3]++;});ok(c[0]>100&&!c[1]&&!c[2],'a signal on wire R changes red bytes and no others',c.join());
+ const old=[[['clock'],{},'757843280/2155877551'],[['readout'],{},'3495801177/4102247486'],[['charge'],{},'2770411750/858908690'],[['clock','readout','charge'],{},'3274617784/924035318'],[[],{},'3236519484/2816058152']],bad=[];for(const [p,e,want] of old){const got=sum(await through(oldDevice(p,e)));if(got!==want)bad.push(p.join('+')+' '+got);}ok(!bad.length,'devices saved before give the same bytes',bad.join(' | '));}
 await done();

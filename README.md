@@ -9,10 +9,15 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 | Folder | Contents |
 |---|---|
 | `shell/` | the Mac side: window, menus, dialogs, files |
-| `ui/` | bench, monitor, camera parts. `native.js` talks to the shell, `variants.js` holds undo and variants, `worker.js` runs the picture engine on its own threads and `render.js` hands it work. `menus.js` holds the right-button menus, the ⌘K finder, settings, names for variants and the keyboard's way through the window |
-| | `parts.js` knows every part: its far drawing, its dials and where its sockets sit. `open.js` is the part close up and the hands on it. `damage.js` and `damage.css` draw the damage marks and the two damage views |
-| | `view.js` zooms the picture and moves the line between bench and monitor. `info.js` is the label you get with Option |
+| `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder |
+| | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `cuts.js` the scratches and burns on the sensor, `damage.js` the cracks. `glue.js` connects them |
+| | `devices.js` builds the camera creatures, `symbols.js` the symbols on the bottom line, `scopes.js` histogram, vectorscope and audio wave. `words.js` and `text.js` hold all texts |
+| `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
 | `tests/` | the test run and its test-only additions |
+
+## Fonts
+
+The four fonts lie in `ui/fonts/` and are not part of the repository, because their licences do not allow handing them on. Without them the app uses the fonts of the Mac. The app must not be shared before there is an app licence for Diatype Mono, and the ones for Golf and KMR Melange are cleared.
 
 The plan is in `../BUILD-PLAN.md`. Step 1 (app frame) is done. `ui/engine.js` and `ui/pipeline.js` come from the design prototype and are replaced in step 2.
 

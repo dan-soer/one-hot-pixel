@@ -47,19 +47,19 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
         #if TESTING
-        let split = 0.0, look = "dark", creator = ""
+        let split = 0.0, look = "dark", ink = "black"
         #else
         let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
         let look = UserDefaults.standard.string(forKey: "Look") ?? "auto"   // auto follows the Mac
-        let creator = UserDefaults.standard.string(forKey: "Creator") ?? ""
+        let ink = UserDefaults.standard.string(forKey: "Ink") == "blue" ? "blue" : "black"
         #endif
         dress(look)
         let theme = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
-        let name = String(data: (try? JSONEncoder().encode(creator)) ?? Data("\"\"".utf8), encoding: .utf8)!
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startCreator=\(name)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
+        config.preferences.isElementFullscreenEnabled = true
         web = BenchView(frame: frame, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -154,22 +154,27 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         return out
     }
 
-    func chooseFiles(_ kind: String, _ done: @escaping ([[String: String]]) -> Void) {
+    /// chosen tells an empty folder from a cancelled dialog
+    func chooseFiles(_ kind: String, _ done: @escaping ([String: Any]) -> Void) {
         #if TESTING
-        if let p = Test.files { done(describe(p)); return }
+        if let p = Test.files { done(["files": describe(p), "chosen": true]); return }
         #endif
         let p = NSOpenPanel()
         p.canChooseFiles = true
         if kind == "device" {
             p.message = "Open a device file"
             p.allowedContentTypes = [UTType(filenameExtension: "dbdevice"), .json].compactMap { $0 }
+        } else if kind == "folder" {
+            p.message = "Open a folder of pictures"
+            p.canChooseFiles = false
+            p.canChooseDirectories = true
         } else {
             p.message = "Open pictures or a folder of pictures"
             p.allowedContentTypes = [.image]
             p.canChooseDirectories = true
             p.allowsMultipleSelection = true
         }
-        p.beginSheetModal(for: window) { r in done(r == .OK ? self.describe(p.urls) : []) }
+        p.beginSheetModal(for: window) { r in done(r == .OK ? ["files": self.describe(p.urls), "chosen": true] : ["files": [[String: String]](), "chosen": false]) }
     }
 
     func chooseTarget(_ name: String, _ done: @escaping (Any?) -> Void) {
@@ -267,7 +272,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             if let t = q["title"] as? String { window.title = "\(t) — \(appName)" }
             #if !TESTING
             if let l = q["look"] as? String { UserDefaults.standard.set(l, forKey: "Look") }
-            if let c = q["creator"] as? String { UserDefaults.standard.set(c, forKey: "Creator") }
+            if let i = q["ink"] as? String { UserDefaults.standard.set(i, forKey: "Ink") }
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
             reply(nil, nil)
@@ -320,17 +325,16 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         guard let c = i.representedObject as? String else { return true }
         guard ready, window.attachedSheet == nil else { return false }
         switch c {
-        case "undo", "redo":
-            let can = page[c] as? Bool ?? false, what = page[c + "es"] as? String ?? "", verb = c == "undo" ? "Undo" : "Redo"
-            i.title = can && !what.isEmpty ? "\(verb) “\(what.count > 40 ? what.prefix(39) + "…" : what)”" : verb
-            return can
-        case "remove":
-            let n = page["part"] as? String ?? ""
-            i.title = n.isEmpty ? "Remove Part" : "Remove \(n)"
-            return !n.isEmpty && !typing
-        case "big", "help": return !typing     // single keys, which belong to the text while you type
+        case "undo", "redo": return typing || page[c] as? Bool ?? false
+        case "remove", "saveSelection": return !typing && page[c] as? Bool ?? false
+        case "prev", "next": return page["several"] as? Bool ?? false
+        case "big", "about", "home", "tidy", "shutter", "hist", "vector", "wave":     // single keys belong to the text while you type
+            i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
+            return !typing
         case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
-        case "image", "compare", "damage", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
+        case "black", "blue": i.state = page["ink"] as? String == c ? .on : .off; return true
+        case "tree", "folder": i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off; return true
+        case "image", "compare", "damage", "relief", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
         default: return true
         }
     }
@@ -366,22 +370,26 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         func sys(_ t: String, _ s: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: Selector((s)), keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
-        _ = menu(appName, [sys("About \(appName)", "orderFrontStandardAboutPanel:"), .separator(), page("Settings…", "settings", ","), .separator(),
+        _ = menu(appName, [page("About \(appName)", "about"), .separator(),
             sys("Hide \(appName)", "hide:", "h"), sys("Hide Others", "hideOtherApplications:", "h", [.command, .option]), sys("Show All", "unhideAllApplications:"),
             .separator(), sys("Quit \(appName)", "terminate:", "q")])
         let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
         recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
-        _ = menu("File", [page("Open Pictures…", "open", "o"), recent, page("Open Device…", "openDevice", "O"), .separator(),
-            page("Save Camera as Device…", "saveDevice", "d"), page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
+        _ = menu("File", [page("Open Pictures…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
+            page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
+            page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
-            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), sys("Select All", "selectAll:", "a"), .separator(),
-            page("Remove Part", "remove", "\u{8}"), page("Find Anything…", "find", "k")])
-        _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Bytes", "hex", "4"), .separator(),
-            page("Whole Bench", "home", "0"), page("Lean In", "zoomIn", "+"), page("Lean Back", "zoomOut", "-"), .separator(),
-            page("Enlarge Picture", "big", "f", []), .separator(), page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(),
+            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
+        _ = menu("Device", [page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s"), page("Import Device…", "openDevice"), .separator(),
+            page("Repair All", "repairAll"), page("Shutter", "shutter", "s", [])])
+        _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
+            page("Variant Tree", "tree", "6"), page("Folder", "folder", "7"), .separator(),
+            page("Histogram", "hist", "g", []), page("Vectorscope", "vector", "v", []), page("Audio Wave", "wave", "a", []), .separator(),
+            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), .separator(),
+            page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
-        NSApp.helpMenu = menu("Help", [page("Signs and Hands", "help", "?")])
+        NSApp.helpMenu = menu("Help", [page("How It Works", "about", "?", [])])
         return bar
     }
 }

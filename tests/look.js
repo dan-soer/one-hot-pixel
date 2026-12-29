@@ -1,35 +1,20 @@
-// Late bits, the labels you get with Option, zooming into the picture, and the line between bench and monitor.
-await idle();place('sensor');await idle();
-/* late bits on the mainboard */
-{const g=(d,more={},patch=[])=>({nodes:[{id:'n1',type:'in',p:{seed:0}},{id:'n2',type:'board',p:{seed:5,...(d?{d}:{}),...more}},{id:'n3',type:'out',p:{seed:0}},{id:'i0',type:'osc',p:{seed:0,wave:'sine',d:{freq:3,phase:0,level:60,swing:0}}}],edges:[{id:'e1',from:'n1',to:'n2',port:0},{id:'e2',from:'n2',to:'n3',port:0}],patch}),src=synth.bytes;
- const a=await through(g({lag7:12}));ok(a.every((v,i)=>v===((src[i]&127)|(i>=36?src[i-36]&128:0))),'a trace 12 px longer takes its bit from 12 pixels earlier, the other bits stay');
- ok(sum(await through(g()))===sum(src)&&sum(await through(g({lag7:0})))===sum(src),'an untouched board changes nothing');
- const old={lines:{cut:[6],short:[[1,5]]}},bus=g(null,old);bus.nodes[1].type='bus';ok(sum(await through(g(null,old)))===sum(await through(bus)),'cuts and shorts of an older mainboard still work as before');
- ok(sum(await through(g({lag7:20},{},[{id:'c0',from:'i0',to:'n2',port:'lag7'}])))!==sum(await through(g({lag7:20}))),'a signal on a trace swings the delay');
- const dev={schema:'x',name:'Old',creator:'me',pic:1,...g(null,old,[{id:'c0',from:'i0',to:'n2',port:'bit'}])};ok(validDevice(clone(dev)),'an older device with a signal on the mainboard still opens');
- place('board');await idle();const id=S.nodes.filter(k=>k.type==='board').pop().id;Object.assign(node(id).p,clone(old));commit('old');openPart(id);await idle();
- ok(document.querySelectorAll('.work [data-h="line"]').length===1&&document.querySelectorAll('.work [data-kind="trace"]').length===7&&!document.querySelector('.work [data-h="pin"]'),'an old cut is shown, all other traces can only be pulled');await shot('board-old');await tap('.work [data-h="line"] .pad0');ok(!node(id).p.lines.cut.length,'and it can be mended');
- const t=()=>document.querySelector('.work [data-k="lag7"]'),m=mid(t().querySelector('.pad0'));await drag2([m[0]-60,m[1]],[m[0],m[1]-10]);ok(node(id).p.d.lag7>20&&/px/.test(t().textContent),'pulling a trace folds it',node(id).p.d.lag7);await shot('board');closePart();await idle();}
-
-/* Option: what is this? */
-const alt=async(x,y,on=true)=>{document.elementFromPoint(x,y).dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,altKey:on}));await idle();},lab=()=>$('info').hidden?'':$('info').innerText;
-{const miss=[];for(const [t,D] of Object.entries(PARTS)){if(!Info.PART[t])miss.push(t);(D.dials||[]).forEach(k=>{if(t!=='board'&&k[0]!=='mix'&&!Info.DIAL[t+'.'+k[0]])miss.push(t+'.'+k[0]);});(D.zones||[]).forEach(z=>{if(!Info.ZONE[t+'.'+z[0]])miss.push(t+'/'+z[0]);});[...D.sockets||[],...(Sig.TYPES[t]||[])].forEach(p=>{if(!/^(bit|lag)\d$/.test(p)&&!Info.SOCK[t+'.'+p])miss.push(t+':'+p);});}ok(!miss.length,'every part, dial, field and socket can say what it does',miss.join());
- place('bus');await idle();const id=S.nodes.filter(k=>k.type==='bus').pop().id;node(id).p.lines={cut:[7],short:[]};commit('cut');openPart(id);await idle();const at=()=>{const [x,y]=mid('.work [data-h="line"][data-b="7"] .pad0');return [x-90,y];};
- ok(lab()==='','no label without Option');await alt(...at());ok(/Bit line 7/.test(lab())&&/Cut: \d+ → \d+/.test(lab()),'Option names the line and shows real values',lab());{const m=/(\d+) → (\d+)/.exec(lab());ok(m&&(m[1]&127)===+m[2]&&+m[1]>127,'and the values are right',m&&m[0]);}await shot('option');
- setView('hex');await idle();await tap('#hexView [data-h="n"]');await alt(at()[0]+4,at()[1]);await idle();ok(document.querySelectorAll('#hexView b.al').length>0,'its bytes light up in the Bytes view');await alt(...at(),false);ok(lab()===''&&!document.querySelector('#hexView b.al'),'letting go puts all of it away');setView('image');await idle();
- closePart();await idle();const seen=[];for(const q of ['.item','[data-shelf="fx"]','[data-edge] .hit','.card .face','.jack.out','#frame','[data-view="damage"]','#undo']){const e=document.querySelector(q);let p=mid(e);if(q.startsWith('[data-edge')){const c=e.getPointAtLength(e.getTotalLength()/2),m=e.getScreenCTM();p=[c.x*m.a+m.e,c.y*m.d+m.f];}await alt(...p);if(!lab())seen.push(q);}await alt(300,300,false);ok(!seen.length,'shelf, tabs, cables, parts, sockets, picture and buttons all answer',seen.join());
- ok([...document.querySelectorAll('#shelfTabs button')].map(b=>b.textContent).join()==='Camera,Signals,Audio,Data,Devices','the shelf tabs');}
-
-/* zooming into the picture */
-{const F=()=>$('frame').getBoundingClientRect(),r0=F(),st=$('stage').getBoundingClientRect(),p=[r0.x+r0.width*.3,r0.y+r0.height*.4],u=()=>[(p[0]-F().x)/F().width,(p[1]-F().y)/F().height];
- await pinch2(...p,4);let a=u();ok(look.k>3.9&&Math.abs(a[0]-.3)<.01&&Math.abs(a[1]-.4)<.01,'a pinch on the picture zooms towards the pointer',look.k+' '+a);ok(cam.k===1,'the bench stays as it is');await shot('picture-in');
- const w0=F();await swipe2(...p,-5,-3,6);await wait(60);ok(F().x<w0.x-5,'two fingers move the picture');const k=[look.k,look.x,look.y].join();S.exp++;commit('x');await idle();for(const v of ['compare','damage','image']){setView(v);await idle();if(v==='compare'){const w=$('wipe').getBoundingClientRect();ok(w.x+12>=st.x-1&&w.x+12<=st.right+1,'the divider of Compare stays in sight',w.x);await shot('compare-in');}}ok([look.k,look.x,look.y].join()===k,'the same spot in every view and after a change',[look.k,look.x,look.y].join()+' '+k);
- await swipe2(...p,-900,-900,6);await wait(60);ok(F().right>=st.right-1&&F().bottom>=st.bottom-1,'the picture cannot be pushed away');$('stage').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:p[0],clientY:p[1]}));await wait(300);ok(look.k===1&&Math.abs(F().width-r0.width)<2&&$('picFit').hidden,'a double click shows all of it again',look.k);
- $('pic').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:p[0],clientY:p[1]}));await wait(300);a=u();ok(look.k>1.99&&Math.abs(a[0]-.3)<.01,'and leads to actual size at the pointer',look.k);await tap('#picFit');await wait(250);ok(look.k===1,'the button leads back');}
-
-/* the line between bench and monitor */
-{const w=()=>$('left').offsetWidth,w0=w(),s=()=>mid('#split'),y=300;openPart(S.nodes[1].id);await idle();await drag2([s()[0],y],[s()[0]-140,y]);const c=framing();ok(Math.abs(w()-(w0-140))<3,'dragging the line makes the picture wider',w()+' '+w0);ok(Math.abs(cam.x-c.x)<2&&Math.abs(cam.k-c.k)<.01,'the part in front of you stays in front');ok($('frame').offsetWidth>w0*.4&&$('frame').offsetWidth<=$('stage').clientWidth,'the picture follows');closePart();await idle();await shot('split');
- await drag2([s()[0],y],[20,y]);ok(w()>=544,'the bench keeps a width that works',w());await shot('split-min');await drag2([s()[0],y],[innerWidth-5,y]);ok(innerWidth-w()>=359&&$('monBar').scrollWidth<=$('monBar').clientWidth,'and so does the monitor',innerWidth-w()+' '+$('monBar').scrollWidth);await shot('split-max');
- $('split').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));await idle();ok(Math.abs(w()-w0)<2,'a double click resets it',w());}
-
+// Pictures of every screen, in both inks and on both papers.
+await idle();await shot('01-bench');
+ok(document.fonts.check('12px Golf')&&document.fonts.check('12px Dia'),'the fonts are there');
+at('adc').p.z={gain:1,black:2,codes:3,hold:5};at('processor').p.z={demosaic:2,tone:3,chroma:4};DB.done();await idle();await shot('02-damaged');
+DB.openPart(at('adc').id);await idle();await wait(300);await shot('03-adc');
+DB.openPart(at('processor').id);await idle();await wait(300);await shot('04-processor');
+DB.openPart(at('clock').id);await idle();await wait(300);await shot('05-clock');
+S.nodes.filter(k=>/adc|processor/.test(k.type)).forEach(k=>delete k.p.z);DB.leave();DB.done();await idle();
+DB.openPart(at('sensor').id);await idle();await wait(300);await shot('06-sensor');DB.leave();await idle();
+fromMac('hist',{});fromMac('vector',{});fromMac('wave',{});fromMac('tree',{});await idle();await shot('07-scopes-tree');
+{const [x,y]=mid(part('adc'));DB.setAlt(true);document.querySelectorAll('*');dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y}));await wait(500);await shot('08-card');DB.setAlt(false);}
+fromMac('folder',{});await idle();fromMac('damage',{});await idle();await shot('09-folder-damage');
+fromMac('relief',{});await idle();await shot('10-relief');fromMac('hex',{});await idle();await shot('11-bytes');fromMac('compare',{});await idle();
+fromMac('blue',{});await idle();await shot('12-blue-dark');DB.openPart(at('clock').id);await idle();await wait(300);await shot('13-blue-clock');DB.leave();
+fromMac('light',{});await idle();await shot('14-blue-light');fromMac('black',{});fromMac('image',{});await idle();await shot('15-black-light');
+DB.setShelf('dev');await idle();await right('#stage');await shot('16-menu');el('#menu').hidden=true;
+await Mac.send({do:'size',w:960,h:600});await idle();await shot('17-small');ok(document.documentElement.scrollWidth<=innerWidth&&innerWidth===960,'fits the smallest window');
+{const R=el('#lineR');ok(R.scrollWidth<=R.clientWidth+1,'all symbols fit on the line',R.scrollWidth+' '+R.clientWidth);}
+fromMac('about',{});await wait(200);await shot('18-about');
 await done();

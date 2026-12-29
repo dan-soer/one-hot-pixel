@@ -1,39 +1,19 @@
 <!doctype html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>databand2001.00</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src databand:; style-src databand: 'unsafe-inline'; img-src databand: blob: data:; connect-src databand:; worker-src databand:"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="damage.css"></head>
+<html lang="en" data-theme="dark" data-ink="black"><head><meta charset="utf-8"><title>databand2001.00</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src databand:; style-src databand: 'unsafe-inline'; img-src databand: blob: data:; font-src databand:; connect-src databand:; worker-src databand:">
+<link rel="stylesheet" href="art.css"><link rel="stylesheet" href="damage.css"><link rel="stylesheet" href="style.css">
+<style>rect.a-y,path.a-y{fill:url(#dither);stroke:var(--k)!important}</style></head>
 <body>
-<header id="top">
- <span class="logo"><img class="onDark" src="assets/logo-dark.png" alt="databand"><img class="onLight" src="assets/logo-light.png" alt="databand"></span>
- <div class="proj"><b id="projSub"></b><span id="projName"></span></div>
- <span class="grow"></span>
- <button id="themeBtn" class="ic"></button>
- <button id="openPhoto" title="Open pictures (⌘O)">Open</button>
- <button id="saveDev" title="Fold this camera into one part you can pass on">Save device</button>
- <button id="exportBtn" class="solid" title="Save what the monitor shows as PNG (⌘E)">Export</button>
-</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="dither" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" style="fill:var(--p)"/><path d="M0 0h1v1h-1zM1.500 1.500h1v1h-1z" style="fill:var(--y);stroke:none"/></pattern></defs></svg>
 <main id="main">
- <section id="left" aria-label="Workbench">
-  <div id="benchBar">
-   <button id="undo" class="ic" title="Step back (⌘Z)" aria-label="Step back"></button><button id="redo" class="ic" title="Step forward (⇧⌘Z)" aria-label="Step forward"></button>
-   <button id="rollAll" class="ic" title="Roll all damage. It stays close to where you hit it" aria-label="Roll all damage"></button>
-   <button id="tidy" title="Put all cables back into the usual order" hidden>Restore order</button>
-   <span class="grow"></span>
-   <div id="zoom" role="group" aria-label="Zoom"><button id="zOut" class="ic" title="Lean back (−)" aria-label="Zoom out"></button><button id="zHome" class="ic" title="Whole bench (0 or Escape)" aria-label="Whole bench"></button><button id="zIn" class="ic" title="Lean in (+)" aria-label="Zoom in"></button></div>
-  </div>
-  <div id="bench"><svg id="cables"><g id="wires"></g></svg><div id="cards"></div><svg id="over"><g id="tails"></g></svg><div id="files" hidden role="group" aria-label="Pictures to put in"></div></div>
-  <div id="shelf"><div id="shelfTabs" role="tablist"></div><div id="shelfRow"></div></div>
-  <div id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the workbench" title="Drag to give one side more room. Double-click resets it"></div>
- </section>
- <section id="monitor" aria-label="Monitor">
-  <div id="monBar"><div class="seg" id="views" role="tablist"><button data-view="image" title="⌘1">Image</button><button data-view="compare" title="⌘2">Compare</button><button data-view="damage" title="⌘3">Damage</button><button data-view="hex" title="⌘4">Bytes</button></div><span class="grow"></span><div class="seg" id="dmgStyle" role="group" aria-label="Show damage as" hidden><button data-dmg="A" aria-pressed="true" title="Damage burned out of the picture">Print</button><button data-dmg="C" aria-pressed="false" title="Lines rise where more was changed">Relief</button></div><select id="cmpWith" aria-label="Compare with" hidden></select><button id="shutter" title="Expose again: live defects turn out differently" hidden><i></i><span>Expose again</span></button><button id="histBtn" class="ic" title="Histogram" aria-label="Histogram" aria-pressed="false"></button><button id="bigBtn" class="ic" title="Enlarge picture (F)" aria-label="Enlarge picture" aria-pressed="false"></button></div>
-  <div id="stage"><div id="frame"><canvas id="pic"></canvas><canvas id="picB" hidden></canvas><div id="wipe" hidden role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="tagL" hidden></span><span class="tagR" hidden></span><div id="hatch" hidden></div></div><canvas id="hist" width="256" height="70" hidden></canvas><div id="hexView" hidden></div><button id="picFit" hidden title="Show the whole picture"></button><div id="fault" role="alert" hidden></div><div id="busy" hidden></div></div>
-  <div id="transport"></div>
-  <div id="treeBar"><b id="vnum"></b><button id="vname" title="Rename this variant"></button></div>
-  <div id="tree" role="group" aria-label="Variants"><div id="treeIn"></div></div>
- </section>
+ <section id="left" aria-label="Workbench"><svg id="bench"><g id="world"><g id="groups"></g><g id="cables" class="cbs"></g><g id="parts"></g><g id="sigs" class="cbs"></g><g id="gtop"></g><g id="ports"></g></g><rect id="marq" hidden/></svg><canvas id="latent" hidden></canvas><div id="figL" class="fig"></div><div id="figR" class="fig"></div><div id="tools" hidden></div><button id="help" class="ib"></button></section>
+ <div id="split" role="separator" aria-label="Width of the workbench"></div>
+ <section id="right" aria-label="Picture"><div id="picL" class="fig"></div><div id="picR" class="fig"></div><img id="logo" alt="databand">
+  <div id="stage"><div id="frame"><canvas id="under"></canvas><canvas id="pic"></canvas><canvas id="picB" hidden></canvas><div id="wipe" hidden><i></i></div></div><div id="cap"></div><pre id="bytes" hidden></pre></div>
+  <div id="scopes" hidden></div><div id="note" role="status" hidden></div></section>
+ <div id="shelf" class="drawer" hidden></div><div id="tree" class="drawer" hidden></div><div id="folder" class="drawer" hidden></div><div id="edge" role="separator" aria-label="Height of this drawer" hidden><div class="dz"></div></div><div id="drawR" class="fig" hidden></div>
 </main>
-<div id="ghost" hidden></div><div id="toast" role="status" hidden></div>
-<button id="help" class="ic" title="Help (?)" aria-label="Help" aria-expanded="false" aria-controls="helpBox"></button><aside id="helpBox" hidden role="region" aria-label="Help" tabindex="-1"></aside>
-<div id="info" role="tooltip" hidden></div>
-<div id="modal" hidden></div>
-<script src="native.js"></script><script src="engine.js"></script><script src="jpeg-encoder.js"></script><script src="scene.js"></script><script src="signals.js"></script><script src="pipeline.js"></script><script src="parts.js"></script><script src="damage.js"></script><script src="open.js"></script><script src="render.js"></script><script src="app.js"></script><script src="view.js"></script><script src="info.js"></script><script src="variants.js"></script><script src="menus.js"></script><script src="main.js"></script>
+<footer id="line"><div id="lineL"></div><div id="lineR"></div></footer>
+<div id="hand" hidden></div><div id="ghost" hidden></div><div id="tip" role="tooltip" hidden></div><div id="card" hidden></div><div id="menu" hidden></div><div id="modal" hidden></div><div id="toast" role="status" hidden></div><canvas id="big" hidden></canvas>
+<script src="native.js"></script><script src="engine.js"></script><script src="jpeg-encoder.js"></script><script src="scene.js"></script><script src="signals.js"></script><script src="cuts.js"></script><script src="pipeline.js"></script><script src="devices.js"></script><script src="parts.js"></script><script src="damage.js"></script><script src="open.js"></script><script src="glue.js"></script><script src="words.js"></script><script src="symbols.js"></script><script src="text.js"></script><script src="render.js"></script><script src="scopes.js"></script><script src="app.js"></script>
 </body></html>

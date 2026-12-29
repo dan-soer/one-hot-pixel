@@ -20,6 +20,7 @@ const Pipe=(function(){
  // through it on the way down to the readout register, so columns streak upward.
  function strokePts(m,seed){const s=(m.seed^seed)|0;return m.pts.map((p,i)=>[p[0]+(H(s+i*31)-.5)*.012+(H(s+7)-.5)*.014,p[1]+(H(s+i*37+5)-.5)*.014+(H(s+9)-.5)*.014]);}
  function scratch(p,m,seed){
+  if(window.Cut)return Cut.run(p,m,seed);
   const w=p.width,h=p.height,o=new Uint8Array(p.bytes),src=p.bytes,s=(m.seed^seed)|0,pts=strokePts(m,seed),hit=new Int32Array(w).fill(-1),sites=[];
   for(let k=0;k<pts.length-1;k++){const [ax,ay]=pts[k],[bx,by]=pts[k+1],n=Math.max(1,Math.ceil(Math.max(Math.abs(bx-ax)*w,Math.abs(by-ay)*h)));for(let i=0;i<=n;i++){const x=Math.round((ax+(bx-ax)*i/n)*(w-1)),y=Math.round((ay+(by-ay)*i/n)*(h-1));if(x<0||y<0||x>=w||y>=h)continue;if(hit[x]<y)hit[x]=y;sites.push(x,y);}}
   const smear=m.k==='leak';
@@ -90,7 +91,7 @@ const Pipe=(function(){
   if(t==='controller'){if(!Object.values(z).some(Boolean)&&!lv.write)return A.pkt;let f=T('controller',await file(),{faults:z,seed});if(lv.write)f=T('controller',f,{faults:{ecc:lv.write},seed:ls});return f;}
   if(t==='fat'){const L=q.links||[],sz=d.size??100;if(!L.length&&sz===100)return A.pkt;let b=null;if(B)b=B.pkt.kind==='file'?B.pkt:encode(await toRGB(B.pkt));const f=await file(),r=T('fat',f,{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(sz===100?[]:[{kind:'size',factor:sz/100}])],seed},b);return {...r,volume:null,mime:'image/jpeg'};}
   if(t==='video')return video(g,n,A,B,ctx,seen,depth);
-  if(t==='device'){const inner={nodes:n.dev.nodes,edges:n.dev.edges,patch:n.dev.patch||[]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,source:async()=>A},[],0)).pkt;}
+  if(t==='device'){const ins=new Set(g.nodes.filter(Sig.isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(Sig.isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(ins.has(c.to))return [c];if(c.to!==n.id)return [];const [i,q]=c.port.split('.');return [{...c,to:i,port:q}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,source:async()=>A},[],0)).pkt;}
   if(t==='mixer'){if(!B)return A.pkt;const p=await rgb(),b=DataEngine.resizeRGB(await toRGB(B.pkt),p.width,p.height);return T('mixer',p,{mode:['blend','xor','weave','replace'][d.mode||0],mix:d.mix??50,block:Math.round(p.width*3*(d.block??8)),seed:1},b);}
   if(t==='feedback'){let p=await rgb(),a=p;const k=Math.max(1,Math.round(d.passes??4)),s=Math.round(p.width*(d.shift??3)/100)*3;for(let i=1;i<=k;i++){const o=new Uint8Array(p.bytes.length),b=a.bytes;for(let j=0;j<o.length;j++)o[j]=p.bytes[j]*(1-(d.mix??45)/100)+b[(j+s+p.width*3*2)%o.length]*(d.mix??45)/100;a={...p,bytes:o};}return a;}
   if(t==='hex'){const p=A.pkt,n0=p.bytes.length;return {...p,bytes:T('hex',{kind:'file',bytes:p.bytes},{patches:(q.patches||[]).map(h=>({offset:Math.min(n0-1,Math.floor(h.x*n0)),op:'set',data:Array(h.n||1).fill(h.v)}))}).bytes};}

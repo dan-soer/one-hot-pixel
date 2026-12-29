@@ -238,7 +238,7 @@ function createDataEngine(){
       let levels=2**b-1;
       v=b8(Math.round(clamp((v*g+offset)/ref,0,255)/255*levels)/levels*255);
       if(faults.codes&&hash(seed+v*173)<Math.min(.8,.11*faults.codes))v=b8(v+(hash(seed+v*19)>.5?1:-1)*Math.min(120,12*faults.codes));
-      if(faults.hold&&i%Math.max(2,Math.round(30/faults.hold))<Math.min(12,faults.hold*2)&&i>0)v=out[i-1];
+      if(faults.hold&&i%Math.max(2,Math.round(30/faults.hold))<Math.min(12,faults.hold*2,Math.max(2,Math.round(30/faults.hold))-1)&&i>0)v=out[i-1];
       if(faults.noise||noise)v=b8(v+(hash(seed+i*31)-.5)*Math.min(255,noise+18*(faults.noise||0)));
       out[i]=v;
     }

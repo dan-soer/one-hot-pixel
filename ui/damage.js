@@ -1,4 +1,4 @@
-/* How damage looks. Pure functions: data in, SVG text out (or, for the Damage view, a canvas).
+/* How damage looks. Pure functions: data in, SVG text out.
    Rules: the material changes first (a groove, a hole, a torn end), red only shows where it was opened.
    Live defects are never red: they are drawn at two places at once and tremble.
    No filters, no blur, no clip paths, no ids. Units are those of the near drawings (600 x 400). */
@@ -75,16 +75,23 @@ const Dmg=(function(){
 
  /* ---------- cracks in a chip: the drawing splits open, red inside. One hit per level, hits join up */
  function hits(x,y,w,h,level,s,i){return Array.from({length:level},(_,j)=>[x+30+(w-48)*DataEngine.hash(s+i*31+j*7),y+18+(h-54)*DataEngine.hash(s+i*17+j*3)]);}
-  function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1,w/130)*(far?1.5:1),W=far?2.6:1.25,G=far?3:2;let gap='',run='',hole='',red='';const inn=q=>[cl(q[0],x+3,x+w-3),cl(q[1],y+3,y+h-22)];
-  /* fired ceramic: every blow knocks out one angular flake (red) and sends a few straight, kinked hairlines out of it; neighbouring blows share one */
-  const arm=(q,a,b)=>{const n=q.length-1,r=k=>a+(b-a)*k/n;gap+=ribbon(q,k=>r(k)+G,k=>r(k)+G);run+=ribbon(q,r,r);};
-  pt.forEach(([a,b],j)=>{const z=s+i*97+j*13,t0=H(z,0)*6.283,R=(far?9:6.5)*(.6+.4*sc);
-   [0,2.7,4.4].forEach((o,k)=>{if(far&&k===2)return;let t=t0+o+(H(z,k+1)-.5)*.6,L=(k===2?22:32+H(z,k+10)*26)*sc,q=[[a,b]];for(let m=0;m<3;m++){const u=q[m],e=L*[.45,.2,.35][m];q.push(inn([u[0]+Math.cos(t)*e,u[1]+Math.sin(t)*e]));t+=(m?-1:1)*(H(z,k+20)>.5?1:-1)*(.5+H(z,k+30)*.35);}arm(q,W,.15);
-    if(!far&&k<2){const o2=q[2],g=t+(H(z,k+40)>.5?.9:-.9);arm([o2,inn([o2[0]+Math.cos(g)*L*.3,o2[1]+Math.sin(g)*L*.3])],W*.5,.1);}});
-   if(j){const [c,d]=pt[j-1],l=Math.hypot(c-a,d-b)||1,q=[[a,b]];[.35,.5,.8].forEach((m,k)=>{const o=(k%2?1:-1)*(3+H(z,k+70)*6);q.push(inn([a+(c-a)*m-(d-b)/l*o,b+(d-b)*m+(c-a)/l*o]));});q.push([c,d]);arm(q,W*.7,W*.7);}
-   const p=Array.from({length:6},(_,k)=>{const t=k*1.047+H(z,k+80)*.7,r=R*(.65+H(z,k+90)*.6);return [a+Math.cos(t)*r,b+Math.sin(t)*r];}),poly=(m,X,Y)=>'M'+p.map(q=>`${f(a+(q[0]-a)*m+X)} ${f(b+(q[1]-b)*m+Y)}`).join('L')+'Z';
-   hole+=poly(1.3,0,0);red+=poly(.86,0,0);});
-  return pt.length?P('d-gap',gap)+P('d-burr',run)+P('d-hole2',hole)+P('d-red',red):'';}
+ /* a blow on a hard plate, as in a pane of glass: straight hairlines run out from it, thinner and thinner, short cracks
+    join them in rings, and a few splinters fall out. One line per blow runs on to the edge and forks on its way */
+ function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1.15,w/130)*(far?1.35:1);let fine='',wide='',hole='',red='';
+  const x0=x+1,x1=x+w-1,y0=y+1,y1=y+h-24,inside=([a,b])=>a>x0&&a<x1&&b>y0&&b<y1;
+  /* a straight run from a in direction t; it stops at the edge. Returns its bends */
+  const run=(a,t,L,z)=>{const o=[a];let [u,v]=a;const N=L>90?9:4;let w0=0;for(let k=0;k<N;k++){const e=L*(N>4?.05+.07*H(z,k+40):[.3,.22,.26,.22][k]);let X=u+Math.cos(t)*e,Y=v+Math.sin(t)*e;if(!inside([X,Y])){let c=1;if(X<x0)c=Math.min(c,(x0-u)/(X-u));if(X>x1)c=Math.min(c,(x1-u)/(X-u));if(Y<y0)c=Math.min(c,(y0-v)/(Y-v));if(Y>y1)c=Math.min(c,(y1-v)/(Y-v));o.push([u+(X-u)*Math.max(0,c),v+(Y-v)*Math.max(0,c)]);return o;}o.push([u=X,v=Y]);if(N>4){t-=w0;w0=(k%2?1:-1)*(.12+.5*H(z,k+5));t+=w0+(H(z,k+60)-.5)*.16;}else t+=(H(z,k+5)-.5)*.5;}return o;};
+  const taper=(q,a,b)=>ribbon(q,k=>a+(b-a)*k/(q.length-1),k=>a+(b-a)*k/(q.length-1));
+  pt.forEach((c,j)=>{const z=s+i*97+j*13,n=far?4:7+Math.floor(H(z,0)*3),R=(far?15:12+7*H(z,1))*sc,t0=H(z,2)*6.283,rays=[],main=Math.floor(H(z,3)*n);
+   for(let k=0;k<n;k++){const t=t0+(k+(H(z,k+10)-.5)*.62)*6.283/n,big=k===main&&j%2===0&&!far,L=big?w+h:R*(1.1+1.7*H(z,k+20)),q=run(c,t,L,z+k*7);rays.push({t,q,L});
+    if(big){wide+=taper(q,1.1,.2);const m=q[Math.min(2,q.length-1)];if(!far&&q.length>2)fine+=line(run(m,t+(H(z,k+30)>.5?.55:-.55),R*2.2,z+99));}else if(far)fine+=line(q);else fine+=line(q);}
+   if(j){const p0=pt[j-1],q=[c];[.22,.4,.58,.8].forEach((m,k)=>{const o=(k%2?1:-1)*(1.5+H(z,60+k)*5);q.push([c[0]+(p0[0]-c[0])*m-(p0[1]-c[1])/60*o,c[1]+(p0[1]-c[1])*m+(p0[0]-c[0])/60*o]);});q.push(p0);if(far)fine+=line(q);else wide+=taper(q,.8,.8);}
+   /* rings */
+   const on=(k,r)=>{const e=rays[(k+n)%n].t;return [cl(c[0]+Math.cos(e)*r,x0,x1),cl(c[1]+Math.sin(e)*r,y0,y1)];};
+   if(!far)[[.42,.8],[.86,.55],[1.35,.3]].forEach(([m,odds],g)=>{for(let k=0;k<n;k++)if(H(z,g*20+k+100)<odds)fine+=line([on(k,R*m*(.9+.2*H(z,k+g*9+130))),on(k+1,R*m*(.9+.2*H(z,(k+1)%n+g*9+130)))]);});
+   /* splinters that are gone: you look into the dark below. One edge is raw */
+   const gone=far?[0]:[0,1,Math.floor(n/2)];gone.forEach((k,g)=>{const r=R*(g===1?.42:.6+.25*H(z,k+170)),A=on(k,r),B=on(k+1,r*.92);hole+=`M${f(c[0])} ${f(c[1])}L${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}Z`;if(!g)red+=line([A,B]);});});
+  return pt.length?P('d-gap2',wide)+P('d-hair',fine)+P('d-void',wide)+P('d-void',hole)+P('d-raw',red):'';}
  /* a pin whose joint has gone: it sits in several places at once, one ghost per level */
  function pin(cx,cy,r,level,far){let s='';for(let i=0;i<Math.min(level,5);i++){const a=i*2.4+.6,o=r*(.45+i*.16);s+=`<g class="d-tr${i%2?' d-tr2':''}">${P('d-gh',dot(cx+Math.cos(a)*o,cy+Math.sin(a)*o,r))}</g>`;}return s;}
 
@@ -116,31 +123,5 @@ const Dmg=(function(){
  function sensorMark(m,seed,X,Y,far=0){const s=(m.seed^seed)|0;if(m.pts){const p=Pipe.strokePts(m,seed).map(k=>[cl(X(k[0]),96,396),cl(Y(k[1]),84,284)]);return (m.k==='leak'?burn:scratch)(p,s,far)+(far?'':P('d-hit',line(p)));}
   if(m.k==='clock')return strip(81,Y(m.y),1,s,far);if(m.k==='readout'||m.k==='residue')return strip(X(m.x),m.k==='readout'?300:68.5,0,s,far);const [u,v]=Pipe.spot(m,seed);return (spot[m.k]||spot.dead)(cl(X(u),96,396),cl(Y(v),84,284),s,far);}
 
- /* ---------- the Damage view. a, b: packets before and after; returns how much changed */
- function diff(a,b){return b.kind==='file'||a.kind==='file'||a.width!==b.width||a.height!==b.height;}
- const COL={dark:{p:[17,17,17],k:[244,244,244]},light:{p:[255,255,255],k:[17,17,17]}};
- function counts(a,b,cells){const N=Math.max(a.bytes.length,b.bytes.length),o=new Float32Array(cells);let n=0;for(let i=0;i<cells;i++){const s=Math.floor(i*N/cells),e=Math.max(s+1,Math.floor((i+1)*N/cells));let d=0;for(let k=s;k<e;k++)if(a.bytes[k]!==b.bytes[k])d++;n+=d;o[i]=d/(e-s);}let c=0;for(let k=0;k<N;k++)if(a.bytes[k]!==b.bytes[k])c++;return {o,cnt:c,N};}
- const view={
-  /* A: the print from the sensor. Ink on yellow; the damage is burned out of it: red where a little changed, white where nothing is left */
-  A(c,a,b){const x=c.getContext('2d');if(diff(a,b))return cells(c,a,b);const N=b.width*b.height,im=new ImageData(b.width,b.height),d=im.data;let cnt=0;for(let i=0;i<N;i++){const j=3*i,p=a.bytes,q=b.bytes,e=Math.abs(p[j]-q[j])+Math.abs(p[j+1]-q[j+1])+Math.abs(p[j+2]-q[j+2]),v=Math.min(1,Math.pow((p[j]*.3+p[j+1]*.59+p[j+2]*.11)/255,.72)*1.1);let r=(30+225*v)*.62,g=(22+166*v)*.62,l=6;if(e){cnt++;const t=Math.min(1,e/330);if(t<.5){const k=.2+t*1.6;r=r*(1-k)+230*k;g=g*(1-k)+56*k;l=l*(1-k)+37*k;}else{const k=(t-.5)*2;r=230+25*k;g=56+199*k;l=37+218*k;}}const o=4*i;d[o]=r;d[o+1]=g;d[o+2]=l;d[o+3]=255;}c.width=b.width;c.height=b.height;x.putImageData(im,0,0);return {cnt,N,unit:'pixels'};},
-  /* C: relief: one line per strip of the picture, pushed up by how much changed there. The picture itself lies
-     underneath as a faint print, in register with the lines, so you can see where in it a peak stands */
-  C(c,a,b,th){const f0=diff(a,b),C=COL[th]||COL.dark,R=f0?40:58,M=300,W=900,Hh=600,top=40,st=(Hh-top-8)/R,g=new Float32Array(R*M);let cnt=0,N;const print=cv(M,f0?R:200),pi=print.getContext('2d'),im=pi.createImageData(print.width,print.height),d=im.data,ink=(o,v)=>{for(let k=0;k<3;k++)d[o+k]=C.p[k]+(C.k[k]-C.p[k])*v;d[o+3]=255;};
-   if(f0){const r=counts(a,b,R*M);g.set(r.o);cnt=r.cnt;N=r.N;for(let i=0;i<R*M;i++)ink(4*i,(b.bytes[Math.floor(i*N/(R*M))]||0)/255*.2);}
-   else{const w=b.width,h=b.height,p=a.bytes,q=b.bytes,n=new Uint16Array(R*M),col=new Uint16Array(w);N=w*h;for(let x=0;x<w;x++)col[x]=x*M/w|0;
-    for(let y=0,j=0;y<h;y++){const r=(y*R/h|0)*M;for(let x=0;x<w;x++,j+=3){const e=Math.abs(p[j]-q[j])+Math.abs(p[j+1]-q[j+1])+Math.abs(p[j+2]-q[j+2]),z=r+col[x];n[z]++;if(e){cnt++;g[z]+=e/380;}}}for(let i=0;i<g.length;i++)g[i]/=n[i]||1;
-    for(let y=0;y<200;y++)for(let x=0;x<M;x++){const j=3*((y*h/200|0)*w+(x*w/M|0));ink(4*(y*M+x),(p[j]*.3+p[j+1]*.59+p[j+2]*.11)/255*(th==='light'?-.34:.34)+(th==='light'?.36:0));}}
-   pi.putImageData(im,0,0);
-   c.width=W;c.height=Hh;const x=c.getContext('2d'),under=cv(W,Hh),u=under.getContext('2d');u.fillStyle=`rgb(${C.p})`;u.fillRect(0,0,W,Hh);u.imageSmoothingEnabled=!f0;u.drawImage(print,0,top+st*.3,W,Hh-top-8);x.drawImage(under,0,0);
-   /* a peak hides the lines behind it, but not the print */
-   const fill=x.createPattern(under,'no-repeat');x.lineJoin='round';
-   for(let r=0;r<R;r++){const y0=top+(r+.8)*st,Y=i=>y0-Math.min(1,g[r*M+i])*st*3.6;let hot=0;for(let i=0;i<M;i++)if(g[r*M+i]>.02)hot=1;
-    x.beginPath();x.moveTo(0,y0);if(hot)for(let i=0;i<M;i++)x.lineTo((i+.5)*W/M,Y(i));x.lineTo(W,y0);if(hot){x.fillStyle=fill;x.fill();}x.lineWidth=1.1;x.strokeStyle=`rgba(${C.k},.5)`;x.stroke();if(!hot)continue;
-    x.beginPath();let on=0;for(let i=0;i<M;i++){if(g[r*M+i]>.02){x[on?'lineTo':'moveTo']((i+.5)*W/M,Y(i));on=1;}else on=0;}x.lineWidth=2;x.strokeStyle='#e63825';x.stroke();}
-   return {cnt,N,unit:f0?'file bytes':'pixels'};}
- };
- /* the file laid out as the cells of the flash chip, same order, same count */
- function cells(c,a,b){const FC=28,FR=13,sx=6,sy=6,{o,cnt,N}=counts(a,b,FC*FR*sx*sy),W=c.width=952,Hh=c.height=624,x=c.getContext('2d'),cw=W/FC,ch=Hh/FR;x.fillStyle='#111';x.fillRect(0,0,W,Hh);const pw=(cw-6)/sx,ph=(ch-8)/sy;for(let i=0;i<FC*FR;i++){const X=(i%FC)*cw+2,Y=Math.floor(i/FC)*ch+2;x.fillStyle=i<2?'#ffbc00':'#7d5d00';x.fillRect(X,Y,cw-3,ch-3);for(let k=0;k<sx*sy;k++){const v=o[i*sx*sy+k];if(!v)continue;x.fillStyle=v>.6?'#fff':'#e63825';x.fillRect(X+1.500+(k%sx)*pw,Y+2.5+Math.floor(k/sx)*ph,pw+.3,ph+.3);}}return {cnt,N,unit:'file bytes'};}
- const cv=(w,h)=>new OffscreenCanvas(w,h);
- return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,view,dot};
+ return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,dot};
 })();

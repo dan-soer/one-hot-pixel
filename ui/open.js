@@ -1,9 +1,6 @@
-/* Close up: the worked-out drawings, everything you can turn, press and pull on them, and the hands that work on them.
+/* Close up: the worked-out drawings, with everything you can turn, press and pull on them. The hands are in app.js.
    Nothing lies in a menu beside the part. Drawings use 600 × 400 units, y from -18 to 382. */
 const AR={x:96,y:84,w:300,h:200},SRC=['R','G','B','CLK','ADDR'],DST=['R','G','B','ADDR'],WIRED=[0,1,2,4],srcY=i=>86+i*49,dstY=i=>100+i*56;
-/* tools lie on the bench in front of the part. [key, name, shortcut] */
-const TOOLS={sensor:[['needle','Needle','n'],['iron','Hot iron','i']],flash:[['bad','Pierce','n'],['wear','Wear down','i'],['erase','Erase',''],['leak','Discharge','']]};
-const toolsOf=t=>TOOLS[t]||[];
 const hatch=(x,y,w,h,g=9)=>{let d='';for(let i=g;i<w+h;i+=g){const x1=Math.min(i,w),y1=i-x1,y2=Math.min(i,h),x2=i-y2;d+=`M${(x+x1).toFixed(1)} ${(y+y1).toFixed(1)}L${(x+x2).toFixed(1)} ${(y+y2).toFixed(1)}`;}return `<path class="a-h" d="${d}"/>`;};
 const VP=(n,y0,y1,x,w=16,h=14)=>Array.from({length:n},(_,i)=>R(x,y0+(y1-y0)*i/(n-1)-h/2,w,h,'a-metal')).join('');
 const screw=(x,y,r=8)=>`<circle class="a-metal" cx="${x}" cy="${y}" r="${r}"/><path class="a-grid" d="M${x-r*.7} ${y-r*.7}L${x+r*.7} ${y+r*.7}"/>`;
@@ -13,7 +10,7 @@ const T=(x,y,s,c='')=>`<text class="t ${c}" x="${x}" y="${y}">${esc(s)}</text>`,
 const PP=(n,x0,x1,y,w=10,h=14)=>Array.from({length:n},(_,i)=>R(x0+(x1-x0)*i/(n-1)-w/2,y,w,h,'a-metal',1)).join('');
 
 /* ---------- things you turn, press and pick up ---------- */
-const dialCap=(k,v)=>+(+v).toFixed(2)+(k[5]||'');
+const dialCap=(k,v)=>k[5]==='°'?+(v/180).toFixed(2)+'π':+(+v).toFixed(2)+(k[5]||'');
 const dialPt=(k,v)=>{const a=(-135+270*clamp((v-k[2])/(k[3]-k[2]),0,1))*Math.PI/180;return `M${(Math.sin(a)*9).toFixed(1)} ${(-Math.cos(a)*9).toFixed(1)}L${(Math.sin(a)*24).toFixed(1)} ${(-Math.cos(a)*24).toFixed(1)}`;};
 /* a tick beside a dial: where it stood when the part was new, and where zero is */
 const dialTick=(k,v,r0,r1)=>{const a=(-135+270*(v-k[2])/(k[3]-k[2]))*Math.PI/180,s=Math.sin(a),c=-Math.cos(a);return `M${(s*r0).toFixed(1)} ${(c*r0).toFixed(1)}L${(s*r1).toFixed(1)} ${(c*r1).toFixed(1)}`;};
@@ -25,22 +22,6 @@ const dialsSVG=n=>(def(n).dials||[]).map(k=>dialAt(n.type,k[0])&&!(n.type==='vid
 /* a row of keys: one is down */
 function keysSVG(n){const D=def(n),l=D.opts||D.sel;if(!l)return '';const c=l[1].length,w=keyW(c),cur=D.opts?Math.max(0,l[1].indexOf(n.p[l[0]]||l[1][0])):n.p.d[l[0]];return l[1].map((o,i)=>keySVG('opt',D.opts?o:i,optName(o),300+(i-c/2)*w+3,keyY(n.type),w-6,28,i===cur,1)).join('');}
 const keySVG=(h,v,label,x,y,w,ht,on,toggle)=>`<g data-h="${h}" data-v="${esc(v)}" class="opt hot${on?' on':''}" tabindex="0" role="button"${toggle?` aria-pressed="${!!on}"`:''} aria-label="${esc(label)}">${R(x,y,w,ht,'a-face',3)}${T(x+w/2,y+ht/2+4.5,label,'mid')}</g>`;
-/* tools, tip at 0,0, lying to the right */
-const toolArt=(k,label)=>{const grip=(x,w,h,c='a-face')=>R(x,-h/2,w,h,c,h/2.6)+T(x+w/2,4.5,label,'mid sm2');return ({
- needle:()=>`<path class="a-inkfill" d="M0 0L34-2.6V2.6Z"/>`+R(34,-4,12,8,'a-metal',1)+grip(46,84,16),
- iron:()=>`<path class="a-line" d="M134 0q12 0 16 7t16 5"/><path class="a-y" d="M0-2L13-5V5L0 2Z"/>`+R(13,-5,30,10,'a-metal',1)+R(43,-8,6,16,'a-face',1)+grip(49,86,19),
- bad:()=>toolArt('needle',label),wear:()=>toolArt('iron',label),
- erase:()=>R(0,-10,22,20,'a-y',2)+R(22,-10,82,20,'a-face',2)+T(63,4.5,label,'mid sm2'),
- leak:()=>`<path class="a-line" d="M126 0q14-1 16 9t14 5"/><path class="a-line" d="M0 0h20"/><circle class="a-y" cx="24" cy="0" r="5"/>`+grip(30,96,16)})[k]();};
-/* the four tools of the flash memory need the whole width, so they lie one row lower, below its name */
-const TOOLX=[6,158,330,456],toolPlace=(t,i)=>t==='flash'?[TOOLX[i],440,1]:[200+i*190,410,1],TOOLW={needle:130,iron:150,bad:130,wear:150,erase:104,leak:140};
-function toolsSVG(n){const l=toolsOf(n.type);if(!l.length)return '';return l.map(([k,label,key],i)=>{const [x,y,s]=toolPlace(n.type,i);return `<g data-h="tool" data-tool="${k}" class="tl hot${ui.tool===k?' on':''}" transform="translate(${x} ${y}) scale(${s})" tabindex="0" role="button" aria-pressed="${ui.tool===k}" aria-label="${label}${key?' ('+key.toUpperCase()+')':''}"><rect class="pad0" x="-6" y="-17" width="${TOOLW[k]+12}" height="34"/><rect class="spot" x="-6" y="-13" width="${TOOLW[k]+8}" height="26" rx="4"/><g class="it">${toolArt(k,label)}</g></g>`;}).join('')+'<g id="held" pointer-events="none"></g>';}
-/* the tool in your hand: over the part it follows the pointer, otherwise it hovers over its place */
-function hold(svg,n,q){const g=svg.querySelector('#held');if(!g)return;const i=toolsOf(n.type).findIndex(k=>k[0]===ui.tool);if(i<0)return;if(g.dataset.t!==ui.tool){g.dataset.t=ui.tool;g.innerHTML=toolArt(ui.tool,toolsOf(n.type)[i][1]);}
- const [x,y,s]=toolPlace(n.type,i);g.setAttribute('transform',q?`translate(${q.x} ${q.y}) scale(${s}) rotate(-38)`:`translate(${x+4} ${y-9}) scale(${s})`);g.classList.toggle('up',!!q);}
-function setTool(i){const n=node(ui.open),l=n&&toolsOf(n.type),t=l&&l[i];if(!t||t[0]===ui.tool)return;keep();ui.tool=t[0];const b=boardEl();if(!b)return;b.dataset.tool=ui.tool;b.querySelectorAll('[data-h="tool"]').forEach(g=>{const on=g.dataset.tool===ui.tool;g.classList.toggle('on',on);g.setAttribute('aria-pressed',on);});hold(b,n);}
-const boardEl=()=>$('cards').querySelector('.work .board');
-
 /* ---------- the drawings ---------- */
 /* where a wire is open: beside its socket, so a plug always has something to hold on to */
 const GAP=[[.3,.6],[.22,.46],[.6,.85],[.46,.8]];
@@ -143,117 +124,8 @@ function farDamage(n){const p=n.p,X=u=>AR.x+clamp(u,0,1)*AR.w,Y=v=>AR.y+clamp(v,
  (p.drop||[]).forEach(i=>s+=`<path class="d-gap" d="M34 ${24+Math.floor(i/12)*54}h40v40h-40Z"/>`+Dmg.torn(36,26+Math.floor(i/12)*54,36,i));if(n.type==='video'&&p.d.passes)s+=D(`M36 210h${33*p.d.passes}`);
  (p.patches||[]).forEach(k=>{const i=Math.floor(k.x*128);{const [hx,hy]=byteAt(i),x=hx+14,y=hy+16;s+=`<path class="d-sol" d="M${x-18} ${y-16}l36-3 3 32-36 3Z"/><path class="d-red" d="M${x+9} ${y+14}l11 1 1-11Z"/>`;};});(p.quant||[]).forEach((v,i)=>{if(v!=null){const x=327+(i%8)*33.4,y=65+Math.floor((i%64)/8)*37;s+=`<path class="d-sol" d="M${x-17} ${y-17}l34-3 3 34-34 3Z"/><path class="d-red" d="M${x+8} ${y+15}l11 1 1-11Z"/>`;};});(p.matrix||[]).forEach((v,i)=>{if(v!=null){const x=95+(i%3)*76,y=240+Math.floor(i/3)*42;s+=`<path class="d-sol" d="M${x-32} ${y-17}l64-3 3 34-64 3Z"/><path class="d-red" d="M${x+23} ${y+15}l11 1 1-11Z"/>`;};});
  return s;}
-function nearSVG(n){const t=n.type,D=def(n);return Sig.isI(n)?rackSVG(n):t==='sensor'?sensorSVG(n)+toolsSVG(n):D.view==='lines'?linesSVG(n):D.view==='cells'?cellsSVG(n)+toolsSVG(n):D.view==='chain'?chainSVG(n):D.view==='isp'?ispSVG(n):D.view==='gop'?gopSVG(n):D.view==='hex'?hexSVG(n):t==='device'?deviceSVG(n):t==='in'?inSVG(n):t==='out'?scaled(t,n)+keySVG('do','export','Export PNG',238,268,124,32):t==='clock'?R(24,4,552,356,'a-body',10)+screw(40,342,7)+screw(560,342,7)+`<path class="a-sigc" d="M288 77H312M168 122V136M432 122V136"/><path class="a-sig" d="M288 77H312M168 122V136M432 122V136"/>`+zonesSVG(n)+stubs('clock')+dialsSVG(n):t==='buffer'?PP(12,45,555,-3,14,20)+PP(12,45,555,347,14,20)+`<path class="a-body" d="M14 16H586V348H14V212a30 30 0 0 0 0-60Z"/>`+hatch(16,336,568,10)+zonesSVG(n)+leads('buffer'):t==='adc'?PP(12,90,510,-14,12,14)+PP(12,90,510,364,12,14)+VP(8,30,334,46,14,13)+VP(8,30,334,540,14,13)+R(60,0,480,364,'a-body')+zonesSVG(n)+stubs('adc')+dialsSVG(n):t==='controller'?PP(10,126,474,-14,12,14)+PP(10,126,474,364,12,14)+VP(8,30,334,82,14,13)+VP(8,30,334,504,14,13)+R(96,0,408,364,'a-body')+zonesSVG(n):faceSVG(n);}
+function nearSVG(n){const t=n.type,D=def(n);return window.nearOwn&&nearOwn[t]?nearOwn[t](n):Sig.isI(n)?rackSVG(n):t==='sensor'?sensorSVG(n):D.view==='lines'?linesSVG(n):D.view==='cells'?cellsSVG(n):D.view==='chain'?chainSVG(n):D.view==='isp'?ispSVG(n):D.view==='gop'?gopSVG(n):D.view==='hex'?hexSVG(n):t==='device'?deviceSVG(n):t==='in'?inSVG(n):t==='out'?scaled(t,n)+keySVG('do','export','Export PNG',238,268,124,32):t==='clock'?R(24,4,552,356,'a-body',10)+screw(40,342,7)+screw(560,342,7)+`<path class="a-sigc" d="M288 77H312M168 122V136M432 122V136"/><path class="a-sig" d="M288 77H312M168 122V136M432 122V136"/>`+zonesSVG(n)+stubs('clock')+dialsSVG(n):t==='buffer'?PP(12,45,555,-3,14,20)+PP(12,45,555,347,14,20)+`<path class="a-body" d="M14 16H586V348H14V212a30 30 0 0 0 0-60Z"/>`+hatch(16,336,568,10)+zonesSVG(n)+leads('buffer'):t==='adc'?PP(12,90,510,-14,12,14)+PP(12,90,510,364,12,14)+VP(8,30,334,46,14,13)+VP(8,30,334,540,14,13)+R(60,0,480,364,'a-body')+zonesSVG(n)+stubs('adc')+dialsSVG(n):t==='controller'?PP(10,126,474,-14,12,14)+PP(10,126,474,364,12,14)+VP(8,30,334,82,14,13)+VP(8,30,334,504,14,13)+R(96,0,408,364,'a-body')+zonesSVG(n):faceSVG(n);}
 /* the short lead from a socket to the dial it works on */
 const leads=t=>Object.values(SOCK[t]||{}).map(q=>q.to?`<path class="a-line" d="M${q.at.join(' ')}L${q.to.join(' ')}"/>`:'').join('');
 const stubs=t=>Object.entries(SOCK[t]).map(([p,q])=>{const d=dialAt(t,p),[x,y]=q.at;return `<path class="a-line" d="M${x} ${y}L${x===d[0]?x+' '+(d[1]-26*d[2]):(d[0]-26*d[2])+' '+y}"/>`;}).join('');
-
-/* the pictures you can put in lie in front of the input */
-function drawFiles(){const el=$('files'),n=ui.open&&node(ui.open),on=!!n&&n.type==='in'&&media.length>1;if(el.hidden!==!on)el.hidden=!on;if(!on){el.innerHTML='';return;}
- el.innerHTML=media.map(m=>`<button data-m="${m.id}" aria-pressed="${m.id===S.file}" aria-label="${esc(m.name)}" title="${esc(m.name)}, ${m.kind==='clip'?m.frames+' frames':m.w+' × '+m.h}"></button>`).join('');el.querySelectorAll('[data-m]').forEach(b=>{b.append(thumbCanvas(media.find(m=>m.id===b.dataset.m).canvas(0,.25),'th'));b.onclick=()=>useMedia(b.dataset.m);});}
-/* the drawing of the part in front of you; it is the same card, only near */
-function paintBoard(host,n){if(toolsOf(n.type).length&&!toolsOf(n.type).some(k=>k[0]===ui.tool))ui.tool=toolsOf(n.type)[0][0];
- host.innerHTML=`<svg class="board b-${n.type}" data-tool="${ui.tool}" viewBox="0 -18 600 400">${nearSVG(n)}</svg>`;const b=host.firstChild;b.querySelectorAll('[data-h][aria-label]').forEach(g=>{const l=TIP(g,n);if(!l)return;const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=l;g.append(t);});wireBoard(b,n);hold(b,n);paintCanvases(n,host);afterRender();}
 const STRIP={clock:'Clock line',readout:'Readout register',residue:'Reset gate'};
-const TIP=(g,n)=>{const l=g.getAttribute('aria-label'),k=g.dataset.h;return k==='dial'||k==='opt'||k==='wend'||k==='do'?'':l.replace(/ (Burned in|Live) level 0/,'')+({strip:'. Click to loosen, drag along it to break',line:n.type==='board'?'. Click to mend':'. Click: loose, cut, whole',zone:''}[k]||'');};
-function updateWaves(){document.querySelectorAll('#cards [data-wv]').forEach(p=>{const t=waveOf(p.dataset.wv);if(t)p.setAttribute('d',p.dataset.near?Sig.trace(t,100,38,290,170,145):Sig.trace(t,20,11.2,58,34,58));});}
-function paintCanvases(n,el){const m=curMedia(),put=(c,s,w,h,ink)=>{const k=w+'u';if(!s[k]){const t=Scene.mk(w,h),x=t.getContext('2d');x.drawImage(s,0,0,w,h);if(ink){/* print the picture in ink on yellow */const D=x.getImageData(0,0,w,h),d=D.data;for(let i=0;i<d.length;i+=4){const v=Math.min(1,Math.pow((d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255,.72)*1.1);d[i]=30+225*v;d[i+1]=22+(188-22)*v;d[i+2]=10*(1-v);}x.putImageData(D,0,0);}s[k]=t.toDataURL('image/jpeg',.85);}c.setAttribute('href',s[k]);};const l=el.querySelector('.latent');if(l)put(l,m.canvas(ui.frame,.5),450,300,1);el.querySelectorAll('.ith').forEach(c=>{const b=c.dataset.s==='b'?media.find(k=>k.id===n.p.b):m;if(b)put(c,b.canvas(c.dataset.i?+c.dataset.i:(b===m?ui.frame:0),.25),225,150);});}
-/* what goes in and what comes out, as bytes: the worker picks them out of the picture */
-function afterRender(){const n=ui.open&&node(ui.open),t=n&&result&&result.trace;if(!t||t.id!==n.id)return;const b=boardEl();if(!b)return;
- if(n.type==='hex'){b.querySelector('.hxh').textContent=byteHead();const rw=byteRows();b.querySelectorAll('.hxr').forEach((e,i)=>e.textContent=rw[i]);hexVals=Array.from(t.a.subarray(0,128),v=>v.toString(16).padStart(2,'0'));b.querySelectorAll('[data-h="byte"]').forEach((g,i)=>{if(!g.classList.contains('re'))g.querySelector('text').textContent=hexVals[i];});return;}
- const sh=scrH(n.type),step=(signed(n.type)?316:436)/272,wv=(p,y)=>{let d='';for(let i=0;i<p.length;i++)d+=(i?'L':'M')+(82+i*step).toFixed(1)+' '+(y-(p[i]/255-.5)*sh*.42).toFixed(1);return d;},ps=b.querySelectorAll('.wv');if(ps[0]){ps[0].setAttribute('d',wv(t.a,36+sh*.27));ps[1].setAttribute('d',wv(t.b,36+sh*.77));}}
-function testClip(){let m=media.find(k=>k.kind==='clip');if(!m){m=Scene.clip();media.push(m);}return m;}
-function testSeries(){let l=media.filter(k=>k.series==='test');if(!l.length){l=Scene.series();l.forEach(k=>k.series='test');media.push(...l);}return l;}
-const DO={open:()=>askPictures(),clip:()=>useMedia(testClip().id),series:()=>useMedia(testSeries()[0].id),export:()=>exportPicture(),unpack:n=>unpack(n.id)};
-
-/* ---------- hands on the part ---------- */
-/* each turn by hand is a step of its own; key presses on one dial add up to one */
-let turns=0;const turnId=f=>f==='turn'?'#'+(++turns):'';
-const DID={bad:'Pierced',wear:'Wore down',erase:'Erased',leak:'Discharged'};
-function wireBoard(svg,n){const p=n.p,D=def(n),SV='http://www.w3.org/2000/svg',pt=e=>{const b=svg.isConnected?svg:boardEl()||svg,m=b.getScreenCTM().inverse(),q=svg.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(m);},hh=e=>e.target.closest&&e.target.closest('[data-h]');
- const temp=(cls,tag='path')=>{const g=document.createElementNS(SV,tag);g.setAttribute('class',cls);g.setAttribute('pointer-events','none');svg.insertBefore(g,svg.querySelector('#held'));return g;};
- const at=e=>{const el=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.closest&&x.closest('[data-h]')&&svg.contains(x));return el&&el.closest('[data-h]');};
- const W=()=>p.wires||(p.wires={routes:[...WIRED],cut:[0,0,0,0]});
- const addMark=(m,label)=>{(p.marks=p.marks||[]).push({seed:rint(),...m});commit(label);};
- /* the tool in hand follows the pointer over what it works on */
- if(toolsOf(n.type).length){svg.addEventListener('pointermove',e=>{const h=hh(e),k=h&&h.dataset.h;hold(svg,n,k==='area'||k==='cell'||k==='strip'||ui.dragging==='tool'?pt(e):null);});svg.addEventListener('pointerleave',()=>{if(ui.dragging!=='tool')hold(svg,n);});}
-
- /* --- dials of every shape: round ones, lines on a screen, the flag on the file chain, a row of arrows */
- const dk=h=>D.dials.find(k=>k[0]===h.dataset.k);
- const paint=(h,K,v)=>{const kind=h.dataset.kind,val=h.querySelector('.val');h.setAttribute('aria-valuenow',v);h.setAttribute('aria-valuetext',dialCap(K,v));if(val)val.textContent=dialCap(K,v);
-  if(kind==='knob')h.querySelector('.ptr').setAttribute('d',dialPt(K,v));else if(kind==='line')h.setAttribute('transform',`translate(${80+440*v} 0)`);else if(kind==='trace'){h.querySelector('.trc').setAttribute('d',folded(+h.dataset.y,v));if(!v)val.textContent='';}else if(kind==='arrows')h.querySelectorAll('.arr').forEach((a,i)=>a.classList.toggle('on',i<v));
-  else{h.setAttribute('transform',`translate(${chainAt(v).join(' ')})`);svg.querySelectorAll('.clu').forEach(c=>{if(c.dataset.h==='clu')c.classList.toggle('past',+c.dataset.i>=Math.ceil(v/100*CX*CY));});}};
- const turn=(h,v,final)=>{const K=dk(h),st=K[6]||1;if(K[0]==='start')v=Math.min(v,(p.d.end??1)-.02);if(K[0]==='end')v=Math.max(v,(p.d.start??0)+.02);v=+clamp(Math.round(v/st)*st,K[2],K[3]).toFixed(3);p.d[K[0]]=v;paint(h,K,v);const c=svg.querySelector('.chr');if(c)c.setAttribute('d',charPath(n.type,n));if(!ui.waveT)ui.waveT=requestAnimationFrame(()=>{ui.waveT=0;updateWaves();});if(final)commit(nameOf(n)+': '+K[1].toLowerCase()+' '+dialCap(K,v),{co:n.id+K[0]+turnId(final)});else refresh(true);};
- /* where the hand points, for dials that are a place and not a knob */
- const place={line:q=>(q.x-80)/440,arrows:q=>Math.ceil((q.x-36)/33.2),flag:q=>{let b=0,bd=1e9;for(let i=0;i<CX*CY;i++){const [x,y]=cpos(i),d=Math.hypot(x-q.x,y+20-q.y);if(d<bd){bd=d;b=i;}}return (b+1)/(CX*CY)*100;}};
- svg._dial=h=>{const K=dk(h);return {min:K[2],max:K[3],get:()=>p.d[K[0]]??K[4],set:(v,f)=>turn(h,v,f)};};
-
- /* --- a plain click, or Enter: the same for hand and keys */
- const bump=(k,live)=>{const o=live?(p.live=p.live||{}):(p.z=p.z||{});o[k]=(o[k]||0)>=5?0:(o[k]||0)+1;const z=(D.zones||[]).find(q=>q[0]===k);commit((o[k]?live?'Loosened ':'Damaged ':'Mended ')+(z?z[1].toLowerCase():k),{co:n.id+k+live});};
- /* whole, loose, cut, whole */
- const wireTap=i=>{const w=W();w.cut[i]=[2,0,1][w.cut[i]];commit(['Mended the ','Cut the ','Loosened the '][w.cut[i]]+DST[i]+' wire');};
- /* on the mainboard only what an older camera brought along can still be mended */
- const lineTap=b=>{const L=p.lines=p.lines||{cut:[],short:[]},lo=p.loose||[];if(n.type==='board'){p.loose=lo.filter(x=>x!==b);L.cut=L.cut.filter(x=>x!==b);commit('Mended trace '+b);return;}if(lo.includes(b)){p.loose=lo.filter(x=>x!==b);L.cut.push(b);commit('Cut bit line '+b);}else if(L.cut.includes(b)){L.cut=L.cut.filter(x=>x!==b);commit('Mended bit line '+b);}else{p.loose=[...lo,b];commit('Loosened bit line '+b);}};
- const setLink=(i,l)=>{p.links=(p.links||[]).filter(x=>Math.floor(x.x*CX*CY)!==i);if(l)p.links.push({x:(i+.001)/(CX*CY),...l});};
- const press=h=>{const k=h.dataset.h,i=+h.dataset.i,v=h.dataset.v;
-  if(k==='opt'){if(D.opts)p[D.opts[0]]=v;else p.d[D.sel[0]]=+v;commit(nameOf(n)+': '+h.getAttribute('aria-label'),{co:n.id+'opt'});}
-  else if(k==='mode'){p.mode=v;commit('Input read as '+h.getAttribute('aria-label').toLowerCase(),{co:'mode'});}
-  else if(k==='do')DO[v](n);
-  else if(k==='tool')setTool(toolsOf(n.type).findIndex(q=>q[0]===h.dataset.tool));
-  else if(k==='zone')bump(h.dataset.k,h.dataset.live);
-  else if(k==='wire'||k==='wend')wireTap(i);
-  else if(k==='line'||k==='pin')lineTap(+h.dataset.b);
-  else if(k==='short'){p.lines.short.splice(i,1);commit('Removed a short');}
-  else if(k==='uv'){ui.uv=!ui.uv;redrawPart();}
-  else if(k==='pframe'){seek(i);redrawPart();}
-  else if(k==='strip'){const s=h.dataset.k;p.live=p.live||{};p.live[s]=p.live[s]?0:1;commit((p.live[s]?'Loosened the ':'Fixed the ')+STRIP[s].toLowerCase());}
-  else if(k==='clu'){const on=(p.links||[]).some(l=>Math.floor(l.x*CX*CY)===i);setLink(i,on?null:{k:'end'});commit(on?`Mended the link at cluster ${i+1}`:`File ends at cluster ${i+1}`);}
-  else if(k==='iframe'){if(!i){toast('The first full picture has to stay, otherwise there is nothing to move.');return;}p.drop=p.drop||[];p.drop=p.drop.includes(i)?p.drop.filter(x=>x!==i):[...p.drop,i];commit((p.drop.includes(i)?'Removed':'Restored')+' full picture '+(i+1));}};
-
- /* --- numbers and bytes */
- const numDef=(key,i)=>key==='quant'?qdef(i):i%4===0?100:0;
- const reset=h=>{const i=+h.dataset.i,k=h.dataset.h,key=h.dataset.k;if(k==='dial')turn(h,dk(h)[4],true);else if(k==='num'){(p[key]||[])[i]=null;commit('Reset a number');}else if(k==='byte'){p.patches=(p.patches||[]).filter(l=>Math.floor(l.x*128)!==i);commit('Restored a byte');}};
- svg.addEventListener('dblclick',e=>{const h=hh(e);if(h&&/^(dial|num|byte)$/.test(h.dataset.h))reset(h);});
-
- svg.addEventListener('pointerdown',e=>{if(e.button)return;const h=hh(e),k=h&&h.dataset.h,q=pt(e);if(!k)return;
-  if(k==='dial'){e.preventDefault();h.focus({preventScroll:true});const K=dk(h),abs=place[h.dataset.kind];let v=p.d[K[0]]??K[4],x=e.clientX,y=e.clientY;
-   drag(e,{start(){document.body.classList.add('turning');},move(ev){v=abs?clamp(abs(pt(ev)),K[2],K[3]):clamp(v+((y-ev.clientY)+(ev.clientX-x))*(K[3]-K[2])/(ev.shiftKey?900:190),K[2],K[3]);x=ev.clientX;y=ev.clientY;turn(h,v);},end(){document.body.classList.remove('turning');turn(h,v,'turn');},click(ev){if(h.dataset.kind==='arrows')turn(h,abs(pt(ev)),'turn');}});return;}
-  if(k==='num'||k==='byte'){const isB=k==='byte',key=h.dataset.k,i=+h.dataset.i;let v,lo=0,hi=255,cur,fresh=false;if(isB){p.patches=p.patches||[];cur=p.patches.find(l=>Math.floor(l.x*128)===i);if(!cur){fresh=true;cur={x:(i+.001)/128,v:255-(parseInt(hexVals[i],16)||0),n:1};}v=cur.v;}else{p[key]=p[key]||[];v=p[key][i]??numDef(key,i);if(key==='quant')lo=1;else{lo=-200;hi=200;}}let y=e.clientY;
-   const put=(nv,f)=>{const r=Math.round(nv);if(isB){if(fresh){p.patches.push(cur);fresh=false;}cur.v=r;}else p[key][i]=r;h.querySelector('text').textContent=isB?r.toString(16).padStart(2,'0'):r;h.classList.add('re');f?commit(isB?'Overwrote a byte':(key==='quant'?'Rounding ':'Colour matrix ')+r,{co:n.id+k+key+i}):refresh(true);};
-   drag(e,{move(ev){v=clamp(v+(y-ev.clientY)*(key==='quant'?1.4:1.6),lo,hi);y=ev.clientY;put(v);},end(){put(v,true);},click(ev){if(ev.detail<2)put(isB?v:key==='quant'?Math.min(255,v*2+20):clamp(v+40,lo,hi),true);}});return;}
-  if(k==='clu'){const i=+h.dataset.i,N=CX*CY,[ax,ay]=cpos(i),g=temp('lk re');drag(e,{move(ev){const m=pt(ev);g.setAttribute('d',`M${ax} ${ay}Q${(ax+m.x)/2+20} ${(ay+m.y)/2-30} ${m.x} ${m.y}`);},end(ev){g.remove();const t=at(ev);if(!t||(t.dataset.h!=='clu'&&t.dataset.h!=='cluB'))return;const j=+t.dataset.i;if(t.dataset.h==='cluB')setLink(i,{k:'cross',to:(j+.001)/CX});else if(j===0)setLink(i,{k:'loop'});else if(j!==i)setLink(i,{k:'link',to:(j+.001)/N});else return;commit(t.dataset.h==='cluB'?`Cluster ${i+1} jumps into file B`:j===0?`Cluster ${i+1} loops to the start`:`Cluster ${i+1} jumps to ${j+1}`);},click(){g.remove();press(h);}});return;}
-  if(k==='cell'){const done=new Set(),add=c=>{const i=+c.dataset.i;if(done.has(i))return;done.add(i);const m={k:ui.tool,x:(i+.001)/(FC*FR),seed:rint()};(p.marks=p.marks||[]).push(m);c.classList.add('k-'+ui.tool);svg.querySelector('.dm').insertAdjacentHTML('beforeend',Dmg.cell[m.k](+c.getAttribute('x'),+c.getAttribute('y'),544/FC-2,20,m.seed));};add(h);let L0=q;ui.dragging='tool';
-   drag(e,{move(ev){const m=pt(ev),b=done.size,N=Math.max(1,Math.ceil(Math.hypot(m.x-L0.x,m.y-L0.y)/6));for(let j=1;j<=N;j++){const c=Math.floor((L0.x+(m.x-L0.x)*j/N-28)/(544/FC)),r=Math.floor((L0.y+(m.y-L0.y)*j/N-36)/22),t=c>=0&&c<FC&&r>=0&&r<FR&&svg.querySelector(`[data-h="cell"][data-i="${r*FC+c}"]`);if(t)add(t);}L0=m;if(done.size!==b)refresh(true);},end(){commit(`${DID[ui.tool]} ${done.size} cells`);},click(){commit(`${DID[ui.tool]} a cell`);}},'tool');return;}
-  if(k==='pin'){const a=+h.dataset.b,g=temp('shortd');drag(e,{move(ev){const m=pt(ev);g.setAttribute('d',`M${q.x} ${lineY(7-a)}L${m.x} ${m.y}`);},end(ev){g.remove();const r=clamp(Math.round((pt(ev).y-44)/39),0,7),b=7-r;if(b!==a){const L=p.lines=p.lines||{cut:[],short:[]};if(!L.short.some(s=>s.includes(a)&&s.includes(b)))L.short.push([a,b]);commit(`Shorted bit ${a} to bit ${b}`);}},click(){g.remove();press(h);}});return;}
-  /* bond wires. From a source: one more wire to the output you let go over. From an output's end: that output takes
-     whatever source you reach, or the same as the output you reach. Nothing else changes. Let go in the open: pulled off */
-  if(k==='src'||k==='wend'){e.preventDefault();const i=+h.dataset.i,from=k==='src',w=W(),r=from?i:w.routes[i],g=temp('w pullw');let over=null;const pads=svg.querySelectorAll('.a-gold');
-   const find=m=>{for(let z=0;z<4;z++)if(Math.hypot(m.x-541,m.y-dstY(z))<27)return ['dst',z];if(!from)for(let z=0;z<5;z++)if(Math.hypot(m.x-407,m.y-srcY(z))<24)return ['src',z];return null;};
-   drag(e,{start(){if(!from)h.parentNode.style.opacity=.25;},move(ev){const m=pt(ev);over=find(m);const [ax,ay]=from||!over||over[0]==='dst'?[409,srcY(r)]:[538,dstY(i)],[bx,by]=over?over[0]==='dst'?[538,dstY(over[1])]:[409,srcY(over[1])]:[m.x,m.y];g.setAttribute('d',`M${ax} ${ay}Q${(ax+bx)/2} ${Math.min(ay,by)-24} ${bx} ${by}`);pads.forEach(x=>{const P=x.closest('[data-h]');x.classList.toggle('hit1',!!over&&P.dataset.h===over[0]&&+P.dataset.i===over[1]);});},
-    end(){g.remove();pads.forEach(x=>x.classList.remove('hit1'));const feed=(o,src)=>{const same=w.routes[o]===src&&!w.cut[o];w.routes[o]=src;w.cut[o]=0;same?redrawPart():commit(`${SRC[src]} feeds ${DST[o]} out`);};
-     if(!over){if(from)return;w.cut[i]=1;commit(`Pulled the wire off ${DST[i]} out`);redrawPart();return;}
-     if(over[0]==='src')feed(i,over[1]);else feed(over[1],r);},click(){g.remove();if(!from)press(h);}});return;}
-  if(k==='corner'){const c=svg.querySelector('.cornerl');const g=(ev)=>{const m=pt(ev),x=clamp(m.x,AR.x+10,AR.x+AR.w),y=clamp(m.y,AR.y+10,AR.y+AR.h);c.setAttribute('d',`M${x} ${AR.y}L${AR.x} ${y}L${x} ${y}z`);return {k:'cfa',x:(x-AR.x)/AR.w,y:(y-AR.y)/AR.h};};drag(e,{move:g,end(ev){addMark(g(ev),'Peeled the colour filter');},click(){addMark({k:'cfa',x:.2,y:.2},'Peeled the colour filter');}});return;}
-  if(k==='strip'){const s=h.dataset.k;drag(e,{end(){addMark({k:s,x:clamp((q.x-AR.x)/AR.w,0,1),y:clamp((q.y-AR.y)/AR.h,0,1)},'Broke the '+STRIP[s].toLowerCase());},click(){press(h);}});return;}
-  if(k==='area'){e.preventDefault();const uv=m=>[clamp((m.x-AR.x)/AR.w,0,1),clamp((m.y-AR.y)/AR.h,0,1)],iron=ui.tool==='iron',seed=rint(),pts=[uv(q)],g=temp('mark','g'),t0=performance.now(),own=(seed^(p.seed|0))|0;let last=q,m0=null,held=0;
-   /* cells go while you press, in the place and shape they will keep */
-   const [hx,hy]=(([u,v])=>[AR.x+clamp(u,0,1)*AR.w,AR.y+clamp(v,0,1)*AR.h])(Pipe.spot({x:pts[0][0],y:pts[0][1],seed},p.seed|0)),melt=iron?setInterval(()=>{const b=held;held=performance.now()-t0;if(b<450)g.innerHTML=Dmg.trace.hold(hx,hy,held,own);},30):0;
-   const draw=()=>{g.innerHTML=Dmg.trace.drag(Pipe.strokePts(m0,p.seed|0).map(c=>[AR.x+clamp(c[0],0,1)*AR.w,AR.y+clamp(c[1],0,1)*AR.h]),own,ui.tool);};let dT=0;
-   drag(e,{start(){clearInterval(melt);m0={k:iron?'leak':'scratch',pts,seed};(p.marks=p.marks||[]).push(m0);},
-    move(ev){for(const c of (ev.getCoalescedEvents?ev.getCoalescedEvents():[]).concat(ev)){const m=pt(c);if(Math.hypot(m.x-last.x,m.y-last.y)<2.5)continue;pts.push(uv(m).map(v=>+v.toFixed(4)));last=m;}if(!dT)dT=requestAnimationFrame(()=>{dT=0;if(g.isConnected)draw();});refresh(true);},
-    end(){g.remove();if(pts.length<2){p.marks.pop();redrawPart();return;}if(pts.length>80){const s=pts.length/80;m0.pts=Array.from({length:80},(_,i)=>pts[Math.floor(i*s)]);}commit(iron?'Charge leak on the sensor':'Scratched the sensor');},
-    click(){clearInterval(melt);g.remove();const long=performance.now()-t0>450,[x,y]=pts[0];if(!iron)addMark({k:'dead',x,y,seed},'Dead pixel');else addMark({k:long?'bloom':'stuck',x,y,seed},long?'Burned until it bloomed':'Stuck pixel');},cancel(){clearInterval(melt);g.remove();}},'tool');return;}
-  drag(e,{click(){press(h);}});});
-
- // keyboard: every feature is focusable; on the light-sensitive area arrows move the tool
- let cur=[.5,.5],stroke=null;svg.addEventListener('keydown',e=>{const h=hh(e);if(!h)return;const k=h.dataset.h,go=e.key==='Enter'||e.key===' ';
-  if(k==='dial'){const K=dk(h),q={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(q){e.preventDefault();turn(h,(p.d[K[0]]??K[4])+q*Math.max(K[6]||1,(K[3]-K[2])/100),true);}if(e.key==='Home'){e.preventDefault();turn(h,K[4],true);}return;}
-  if(go&&k!=='area'&&k!=='num'&&k!=='byte'){e.preventDefault();press(h);return;}
-  const a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(k==='num'&&a){e.preventDefault();const i=+h.dataset.i,key=h.dataset.k;p[key]=p[key]||[];const v=(p[key][i]??numDef(key,i))+(a[0]-a[1])*5;p[key][i]=clamp(v,key==='quant'?1:-200,key==='quant'?255:200);commit('Set number '+p[key][i],{co:n.id+'num'+key+i});return;}
-  if(k==='num'&&(e.key==='Home'||e.key==='Backspace')){e.preventDefault();e.stopPropagation();reset(h);return;}
-  if(k==='byte'&&a){e.preventDefault();const i=+h.dataset.i;p.patches=p.patches||[];let q=p.patches.find(l=>Math.floor(l.x*128)===i);if(!q)p.patches.push(q={x:(i+.001)/128,v:parseInt(hexVals[i],16)||0,n:1});q.v=(q.v+(a[0]-a[1])*(e.shiftKey?16:1)+256)&255;commit('Overwrote a byte',{co:n.id+'byte'+i});return;}
-  if(k==='byte'&&(e.key==='Home'||e.key==='Backspace')){e.preventDefault();e.stopPropagation();reset(h);return;}
-  if(k!=='area')return;const c=svg.querySelector('#cur');if(a){e.preventDefault();if(e.shiftKey&&!stroke)stroke=[[...cur]];cur=[clamp(cur[0]+a[0]*.02,0,1),clamp(cur[1]+a[1]*.03,0,1)];if(stroke)stroke.push([...cur]);const x=AR.x+cur[0]*AR.w,y=AR.y+cur[1]*AR.h;hold(svg,n,{x,y});c.innerHTML=`<path class="xh" d="M${x-10} ${y}h20M${x} ${y-10}v20"/>${stroke?`<path class="live-scr" d="${stroke.map((s,i)=>(i?'L':'M')+(AR.x+s[0]*AR.w)+' '+(AR.y+s[1]*AR.h)).join('')}"/>`:''}`;}
-  if(go){e.preventDefault();addMark({k:ui.tool==='iron'?'stuck':'dead',x:cur[0],y:cur[1]},ui.tool==='iron'?'Stuck pixel':'Dead pixel');}});
- svg.addEventListener('keyup',e=>{if(e.key==='Shift'&&stroke){const s=stroke;stroke=null;if(s.length>1)addMark({k:ui.tool==='iron'?'leak':'scratch',pts:s},'Scratched the sensor');}});}
