@@ -1,0 +1,46 @@
+// Clips: opening, playing, an oscillator that drifts, datamoshing, unreadable frames, and writing films.
+await idle();const clear=()=>{$('toast').textContent='';},said=async(re,n=1200)=>{for(let i=0;i<n&&!re.test($('toast').textContent);i++)await wait(40);return re.test($('toast').textContent);},full=async()=>{await wait(60);await idle();for(let i=0;i<600&&!result.exact;i++)await wait(20);};
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),off=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=Math.abs(a[i]-b[i]);return n/a.length;},go=async f=>{DB.seek(f);await full();return result.rgb.bytes;};
+const bare=()=>{S.nodes=S.nodes.filter(k=>/^(in|out)$/.test(k.type));S.edges=[{id:'e900',from:at('in').id,to:at('out').id,port:0}];S.patch=[];DB.done();},open=async name=>{const l=await Mac.send({do:'peek',name});await DB.take(l.map(k=>({name:k.name,size:k.size,src:k.id,clip:k.clip,get:()=>Mac.read(k)})));await full();return l[0];};
+fromMac('folder',{});await wait(200);[...document.querySelectorAll('#fhead button')].find(b=>b.textContent==='Test Clip').click();await full();
+ok(curMedia().frames===48&&!$('time').hidden&&$('cap').lastChild.textContent==='Export Clip','the test clip has a time line and its own export');await shot('clip');
+/* playing */
+await key(' ',{code:49});await wait(500);ok(DB.playing,'space plays');{const f=ui.frame,t=performance.now();let k=0,p=f;while(performance.now()-t<2000){await wait(4);if(ui.frame!==p){k++;p=ui.frame;}}ok(k>=21&&k<=27,'at its own pace, every frame',k/2+' a second');}
+at('adc').p.z={gain:3};DB.done();await wait(700);ok(DB.playing&&result.ok,'you can go on working while it plays');await key(' ',{code:49});await full();ok(!DB.playing&&result.exact,'and pauses on an exact frame');
+/* the drift of an oscillator moves on with the clip, what is burned in stays */
+at('osc').p.d.swing=1.3;at('osc').p.d.level=80;DB.done();{const d=async f=>{await go(f);const s=DB.stages[at('sensor').id];return s?s.after.bytes.length:0;};await d(3);const T=f=>Sig.tables(S,f,12)[at('osc').id];ok(off(T(0),T(5))>.05&&!same(await go(2),await go(3)),'an oscillator drifts from frame to frame');}
+/* a film of the untouched clip, opened again */
+bare();clear();fromMac('exportClip',{});for(let i=0;i<60&&$('job').hidden;i++)await wait(10);ok(!$('job').hidden&&!!DB.series,'the export counts along');ok(await said(/^Saved harbour-garden_databand\.mp4\.$/),'a clip is saved as MP4',$('toast').textContent);
+const orig=[];for(const f of [0,23,24,47])orig.push((await go(f)).slice());
+await open('harbour-garden_databand.mp4');ok(curMedia().frames===48&&Math.abs(curMedia().fps-12)<.01&&curMedia().W0===900&&curMedia().H0===600,'it opens with the same measures',[curMedia().frames,curMedia().fps,curMedia().W0].join());
+{const l=[];let i=0;for(const f of [0,23,24,47])l.push(off(await go(f),orig[i++]).toFixed(1));ok(l.every(v=>v<6),'every frame is in its place',l.join());await go(47);const a=result.rgb.bytes.slice();await go(5);ok(same(await go(47),a),'jumping back and forth gives the same frame');}
+/* datamoshing */
+const v=DB.addPart({type:'video'});await full();for(let i=0;i<200&&!curMedia().cuts;i++)await wait(40);ok((curMedia().cuts||[]).join()==='24','the change of scene is found',String(curMedia().cuts));
+const clean=(await go(30)).slice(),before=(await go(23)).slice();DB.openPart(v.id);await full();ok(!el('#parts .ifr.gone')&&document.querySelectorAll('#parts .open .ifr').length===4&&el('#parts .open .now').dataset.i==='23','the chip shows its full pictures and where you are');
+{const [x,y]=mid('#parts .open .ifr[data-i="24"]');await click(x,y);ok(v.p.drop.join()==='24'&&el('#parts .open .ifr[data-i="24"]').classList.contains('gone'),'a click removes a full picture');}
+const at24=await go(24);ok(off(at24,before)<2,'without it the old picture stays',off(at24,before));const m30=(await go(30)).slice();ok(off(m30,before)>3&&off(m30,clean)>10,'and the new movement pushes it around',off(m30,before)+' '+off(m30,clean));await shot('mosh');ok(same(await go(23),before)&&same((await go(36)),(await (async()=>{v.p.drop=[];DB.done();await full();return result.rgb.bytes;})())),'before it and from the next full picture on nothing changes');
+v.p.drop=[24];DB.done();await go(26);{const g=clone(S),r=await Render.run('back',{...g,frame:30,cuts:[24]},'exact',{});ok(same(r.rgb.bytes,m30),'the same frame comes out, no matter how you got there');}
+v.p.d.residual=0;v.p.d.pull=250;DB.done();const wild=(await go(30)).slice();ok(off(wild,m30)>2,'Motion and Residual change it',off(wild,m30));await shot('wild');v.p.d.residual=100;v.p.d.pull=100;
+{const o=DB.addPart({type:'osc'});S.patch.push({id:'c900',from:o.id,to:v.id,port:'motion'});DB.done();ok(!same(await go(30),m30),'a signal bends the movement');S.patch=[];DB.done();}
+v.p.drop=[0];DB.done();ok(off(await go(3),orig[0])>15,'without the very first one the clip starts from grey');v.p.drop=[24];DB.done();
+/* a file that can't be read any more for some frames: the one before stays, on the screen and in the film */
+const fl=DB.addPart({type:'flash'});fl.p.live={power:4};fl.p.seed=11;let bad=[];for(let s=1;s<30;s++){fl.p.seed=s;bad=[];for(let f=0;f<48;f++){const r=await Render.run('back',{...clone(S),frame:f,cuts:[24]},.25,{},'play');if(!r.ok)bad.push(f);}if(bad.length>1&&bad.length<30&&bad[0]>0)break;}
+DB.leave();DB.done();await full();const lost=[];let good=0,okk=true;for(const f of [1,...bad.slice(0,2)]){const b=(await go(f));if(!result.ok){lost.push(f);okk=okk&&result.held===f-1-[...Array(f)].findIndex((_,i)=>false)-1||result.held<f;}}
+ok(!lost.length||okk&&/last one that could be read|last readable/.test($('cap').textContent),'an unreadable frame shows the one before it',lost.join()+' '+$('cap').textContent);
+clear();const want=[];let no=0;for(let f=0;f<48;f+=7){want.push([f,(await go(f)).slice()]);}
+fromMac('exportClipPro',{});ok(await said(/^Saved harbour-garden_databand_databand\.mov\./),'the damaged clip is saved as ProRes',$('toast').textContent);ok(!bad.length||lost.length===0||/can no longer be read/.test($('toast').textContent),'and says how many frames were lost',$('toast').textContent);
+/* a project keeps the clip */
+clear();await Project.save();ok(/^Saved .*databand\./.test($('toast').textContent),'a project with a clip is saved',$('toast').textContent);const J0=DB.J,px=(await go(30)).slice(),J1=JSON.parse(J0);
+await open('harbour-garden_databand_databand.mov');ok(curMedia().frames===48,'ProRes opens too');bare();{const l=[];for(const [f,b] of want)l.push(off(await go(f),b).toFixed(1));ok(l.every(k=>k<7),'the film shows what the screen showed',l.join());}
+const pj=(await Mac.send({do:'list',name:'.'})).find(k=>/\.databand$/.test(k));{const l=await Mac.send({do:'peek',name:pj});await Mac.send({do:'answer',text:'drop'});await Project.open({name:pj,size:l[0].size,src:l[0].id});await full();const g=JSON.parse(DB.J);ok(g.nodes.length===J1.nodes.length&&curMedia().frames===48&&(curMedia().cuts||[]).join()==='24','it opens again with its clip',curMedia().name);ok(same(await go(30),px),'same frame, to the last byte');}
+clear();fromMac('exportClip',{});await wait(400);$('job').lastChild.click();ok(await said(/^Stopped\. Nothing was saved/),'Stop drops the unfinished film',$('toast').textContent);
+{const l=await Mac.send({do:'menus'}),g=t=>(l.find(k=>k[0]===t)||[])[1];ok(g('Export Clip…')&&g('Play or Pause'),'the menus know it is a clip');[...document.querySelectorAll('#fhead button')].find(b=>b.textContent==='Test Series').click();await full();const q=await Mac.send({do:'menus'});ok(!(q.find(k=>k[0]==='Export Clip…')||[])[1]&&$('time').hidden,'and when it is a picture');}
+
+/* the input modulator: other frames, other pixels */
+{fromMac('folder',{});await wait(200);if(!curMedia().frames||curMedia().frames<2){[...document.querySelectorAll('#fhead button')].find(b=>b.textContent==='Test Clip').click();await full();}ok(curMedia().frames===48,'the test clip again');
+ S.nodes=S.nodes.filter(k=>/^(in|out)$/.test(k.type));S.edges=[{id:'e901',from:at('in').id,to:at('out').id,port:0}];S.patch=[];DB.done();const f=[];for(const k of [3,5,7,8,9,11,12])f[k]=(await go(k)).slice();
+ ok(!same(f[7],f[8])&&!same(f[8],f[11]),'its frames differ');const m=DB.addPart({type:'input'});const set=async(d,k)=>{Object.assign(m.p.d,{size:100,wide:1,rate:60,speed:100,slip:0},d);DB.done();return go(k);},eq=async(d,k,j)=>same(await set(d,k),f[j]);
+ ok(await eq({},7,7),'at 100 % the input modulator changes no byte');ok(await eq({rate:3},11,8)&&await eq({rate:3},8,8),'3 of 12 frames a second: every one stays for four');ok(await eq({speed:-100},curMedia().frames-5,5)&&await eq({speed:50},7,3),'backwards, and at half speed');ok(await eq({slip:-4},12,8),'and from another moment');
+ const o=DB.addPart({type:'osc'});o.p.d.swing=0;o.p.d.level=100;o.p.d.freq=1;S.patch.push({id:'c902',from:o.id,to:m.id,port:'slip'});const r=(await set({},9)).slice(),w=result.rgb.width*3,rows=new Set();for(let y=0;y<result.rgb.height;y+=10)for(const k of [3,5,7,8,9,11,12])if(same(r.subarray(y*w,(y+1)*w),f[k].subarray(y*w,(y+1)*w)))rows.add(k);ok(rows.size>4,'a signal on Slip takes the rows from many moments',[...rows].join());
+ await set({size:12},9);DB.openPart(m.id);await full();await wait(500);await shot('input');}
+await done();

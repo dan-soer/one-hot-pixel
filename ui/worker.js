@@ -11,9 +11,9 @@ const gap=new MessageChannel(),turns=[];gap.port1.onmessage=()=>turns.shift()();
 const breathe=()=>new Promise(r=>{turns.push(r);gap.port2.postMessage(0);});
 /* j.size: 'exact' for the sensor size, or a number: a preview, 1 is one pass of the sensor */
 function ctx(j,stages){const s=j.s,m=media.get(s.file),I=s.nodes.find(n=>n.type==='in'),P=Bytes.plan(m.W0,m.H0,I.p.mp??3),exact=j.size==='exact',unit=exact?1:j.size,w=exact?P.w:Math.max(8,Math.round(P.w/P.cell*unit)),h=exact?P.h:Math.max(8,Math.round(P.h/P.cell*unit)),mode=I.p.mode||'image';
- const source=async()=>{const key=m.id+mode+w+'x'+h;if(mode==='image')return {key,pkt:await m.at(w,h)};
-  const raw=m.raw||(m.raw=m.file?new Uint8Array(await m.file.arrayBuffer()):Jpeg.encode(await m.at(m.w,m.h))),g=mode==='gray',p=Bytes.raster(raw,Math.max(8,Math.round(Math.sqrt(raw.length/(g?1:3)*w/h))),g);return {key,pkt:Bytes.resize(p,w,h)};};
- return {exp:s.exp,fps:12,frame:0,width:w,height:h,cell:exact?P.cell:1,unit,stages,media:id=>media.get(id),source,pause:async()=>{await breathe();if(stopped.has(j.id))throw new Stopped();}};}
+ const F=m.frames||1,now=Math.min(F-1,s.frame||0),source=async(_,f=now)=>{const key=m.id+mode+w+'x'+h+(f?'f'+f:'');if(mode==='image')return {key,pkt:await m.at(w,h,f)};
+  const raw=F>1?Jpeg.encode(await m.at(m.w,m.h,f)):m.raw||(m.raw=m.file?new Uint8Array(await m.file.arrayBuffer()):Jpeg.encode(await m.at(m.w,m.h))),g=mode==='gray',p=Bytes.raster(raw,Math.max(8,Math.round(Math.sqrt(raw.length/(g?1:3)*w/h))),g);return {key,pkt:Bytes.resize(p,w,h)};};
+ return {exp:s.exp,fps:m.fps||12,frame:now,frames:F,film:m.id,keys:F>1?Scene.reel(F,s.cuts).keys:[0],short:exact||j.play?0:16,width:w,height:h,cell:exact?P.cell:1,unit,stages,media:id=>media.get(id),source,pause:async()=>{await breathe();if(stopped.has(j.id))throw new Stopped();}};}
 /* how far each pixel was moved. One value per cell of a large picture: the pixel that was hit hardest */
 function damage(A,B,c){if(A.width!==B.width||A.height!==B.height)A=Bytes.resize(A,B.width,B.height);const w=Math.floor(B.width/c),h=Math.floor(B.height/c),a=A.bytes,b=B.bytes,d=new Uint16Array(w*h),o=new Uint8Array(w*h*3),row=B.width*3;let any=0;
  for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k++){let best=-1,at=0;for(let v=0;v<c;v++){let i=(y*c+v)*row+x*c*3;for(let u=0;u<c;u++,i+=3){const e=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);if(e>best){best=e;at=i;}}}d[k]=best;if(best)any++;o[k*3]=b[at];o[k*3+1]=b[at+1];o[k*3+2]=b[at+2];}
@@ -22,10 +22,13 @@ function image(p){const n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4
 async function work(j){
  if(stopped.delete(j.id)){postMessage({id:j.id,stopped:true});return;}
  try{const L=j.look||{},st=L.nodes?{}:null,c=ctx(j,st),r=await Engine.run(j.s,c),o={id:j.id,ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,cell:c.cell},give=new Set();
+  /* a frame of a clip that can't be read any more: the one before it stays. While it plays the window does that itself */
+  if(!r.ok&&r.kind==='decode'&&c.frames>1&&!j.play&&j.how!=='rgb')for(let k=c.frame-1;k>=0&&k>=c.frame-(c.short?6:240);k--){await c.pause();const q=await Engine.run({...j.s,frame:k},{...c,frame:k,stages:null});if(q.ok){r.last=q.rgb;o.held=k;break;}}
   const seen=r.ok?r.rgb:r.last;
+  if(j.how==='rgb'){if(seen){o.raw=seen.bytes.slice();o.w=seen.width;o.h=seen.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   /* the bytes as they leave the camera. A large file is stored in tiles, which only this app understands, so it is written again in one piece */
-  if(j.raw){let q=r.out;if(q&&q.tile>1){const f=await Engine.run(j.s,{...c,flat:true,stages:null});q=f.out;}if(q){o.raw=q.bytes.slice();o.file=q.kind==='file';o.w=q.width;o.h=q.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
-  if(seen&&j.png){const v=new OffscreenCanvas(seen.width,seen.height);v.getContext('2d').putImageData(image(seen),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
+  if(j.how==='raw'){let q=r.out;if(q&&q.tile>1){const f=await Engine.run(j.s,{...c,flat:true,stages:null});q=f.out;}if(q){o.raw=q.bytes.slice();o.file=q.kind==='file';o.w=q.width;o.h=q.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
+  if(seen&&j.how==='png'){const v=new OffscreenCanvas(seen.width,seen.height);v.getContext('2d').putImageData(image(seen),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
   /* the window gets copies that change hands, so nothing is copied over there */
   const sent=new Map(),lend=p=>{if(!p)return p;let q=sent.get(p.bytes);if(!q){q=p.bytes.slice();sent.set(p.bytes,q);give.add(q.buffer);}return {...p,bytes:q};};
   if(seen&&!L.same){o.image=await createImageBitmap(image(seen));give.add(o.image);if(j.look)o.rgb=lend(seen);}

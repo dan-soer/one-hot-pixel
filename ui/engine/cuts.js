@@ -1,5 +1,6 @@
 /* Damage to the light-sensitive area. Everything here changes real bytes of the picture.
-   A stone scratches a hairline into it, a flame leaves wells glowing. */
+   A stone scratches a hairline into it, a flame makes wells leak.
+   Neither adds anything: what you see is the charge of the picture itself, in the wrong place. It must never look painted on. */
 const Cut=(function(){
  const H=Bytes.hash,h=(s,k)=>H(((s|0)+Math.imul(k+1,0x9e3779b1))|0),cl=v=>v<0?0:v>255?255:v;
  /* smooth noise, 0 to 1 */
@@ -9,15 +10,12 @@ const Cut=(function(){
  /* the path of the hand in pixels, a step every .6 of a pixel. A new exposure moves it a little */
  function path(m,seed,w,H0){const s=(m.seed^seed)|0,j=seed?1:0,ox=(h(s,1)-.5)*.012*j,oy=(h(s,2)-.5)*.012*j;let p=m.pts.map(q=>[(q[0]+ox)*w,(q[1]+oy)*H0]);
   if(p.length===1)p.push([p[0][0]+w*.004,p[0][1]-H0*.004]);p=curve(p);const o=[];let L=0;for(let i=1;i<p.length;i++){const [ax,ay]=p[i-1],[bx,by]=p[i],d=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(d/.6));for(let k=i>1?1:0;k<=n;k++)o.push([ax+(bx-ax)*k/n,ay+(by-ay)*k/n,L+d*k/n,(by-ay)/(d||1),(ax-bx)/(d||1)]);L+=d;}return {o,L,s};}
- /* what the stone does to each well. dead: how much charge is left, 1 is whole. lit: charge that spilled over the rim.
-    One main groove that breathes with the pressure of the hand, a finer one beside it that comes and goes, and dust */
- function wells({o,L,s},w,H0,k){const dead=new Float32Array(w*H0).fill(1),lit=new Float32Array(w*H0),at=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<w&&y<H0?y*w+x:-1;},kill=(x,y,f)=>{const i=at(x,y);if(i>=0&&dead[i]>f)dead[i]=f;},glow=(x,y,f)=>{const i=at(x,y);if(i>=0&&lit[i]<f)lit[i]=f;};
-  o.forEach(([x,y,l,nx,ny],n)=>{const end=Math.min(1,l/(26*k)+.12,(L-l)/(40*k)+.05),pr=(.25+.75*nz(s+31,l/(46*k)))*end,r=pr*1.25*k;if(pr<.13&&L>30*k)return;
-   for(let q=-r;q<=r;q+=.5)kill(x+nx*q,y+ny*q,.05+.35*h(s,n*3+1));
-   const e=r+.9;if(nz(s+37,l/(12*k))>.35)glow(x+nx*e,y+ny*e,.25+.6*pr);
-   const tw=nz(s+43,l/(60*k));if(tw>.5){const d=(2.6+2.2*nz(s+47,l/(80*k)))*k;if(h(s,(l/(2.5*k)|0)+900)>.22)kill(x-nx*d,y-ny*d,.3+.4*h(s,n+77));}
-   if(h(s,n+4000)<.05*pr){const d=(h(s,n+5000)-.5)*20*k;(h(s,n+6000)>.5?kill:glow)(x+nx*d,y+ny*d,.4);}});
-  return {dead,lit};}
+ /* what the stone does to each well: how much of its own charge is left, 1 is whole. Only a hairline, broken wherever the hand was light.
+    Nothing is added, so there is no line where the picture has nothing to lose */
+ function wells({o,L,s},w,H0,k){const left=new Float32Array(w*H0).fill(1),kill=(x,y,f)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<w&&y<H0&&left[y*w+x]>f)left[y*w+x]=f;};
+  o.forEach(([x,y,l,nx,ny],n)=>{const end=Math.min(1,l/(26*k)+.12,(L-l)/(40*k)+.05),pr=nz(s+31,l/(30*k))*end;if(pr<.42&&L>30*k)return;const r=pr*.55*k;
+   for(let q=-r;q<=r;q+=.5)kill(x+nx*q,y+ny*q,.66+.3*h(s,(l/(1.5*k)|0)+100));});
+  return left;}
  /* the lowest cut well of every column: all charge above has to pass it on its way down */
  function columns({o},w,H0){const y=new Int32Array(w).fill(-1),l=new Float32Array(w);o.forEach(q=>{const x=Math.round(q[0]),v=Math.round(q[1]);if(x>=0&&x<w&&v>=0&&v<H0&&y[x]<v){y[x]=v;l[x]=q[2];}});return {y,l};}
  /* force(x, l): how strongly a column is torn. 0 leaves it alone */
@@ -28,13 +26,15 @@ const Cut=(function(){
   /* a hairline. Here and there, by chance, a column loses a little of its charge */
   const tear=l=>Math.max(0,Math.min(1,(nz(s+17,l/(30*k))-.70)*4));
   streaks(src,out,w,H0,s,c,(x,l)=>{const t=tear(l);return t>.02?.08+.34*t:nz(s+19,x/(5*k))>.6?.06+.08*h(s,x+3000):0;},k);
-  const {dead,lit}=wells(P,w,H0,k);for(let i=0,j=0;i<dead.length;i++,j+=3){const f=dead[i],g=lit[i];if(f<1){out[j]*=f;out[j+1]*=f;out[j+2]*=f;}else if(g){out[j]+=(255-out[j])*g;out[j+1]+=(248-out[j+1])*g;out[j+2]+=(235-out[j+2])*g;}}
+  const left=wells(P,w,H0,k);for(let i=0,j=0;i<left.length;i++,j+=3){const f=left[i];if(f<1){out[j]*=f;out[j+1]*=f;out[j+2]*=f;}}
   return {...p,bytes:new Uint8Array(out.buffer)};}
- /* heat: wells that glow by themselves, brightest where the flame was, fading outwards */
- function flame(p,m,seed){const w=p.width,H0=p.height,out=new Uint8ClampedArray(p.bytes),P=path(m,seed,w,H0),s=P.s,k=w/900,R=(9+26*(m.hot||0))*k,G=new Float32Array(w*H0),r=Math.ceil(R*3.4);let last=-1e9;
-  P.o.forEach(([x,y,l],n)=>{if(l-last<R*.28&&n!==P.o.length-1)return;last=l;const q=R*(.8+.7*nz(s+41,l/(R*1.6))),X=Math.round(x),Y=Math.round(y);for(let b=-r;b<=r;b++){const yy=Y+b;if(yy<0||yy>=H0)continue;for(let a=-r;a<=r;a++){const xx=X+a;if(xx<0||xx>=w)continue;const g=Math.exp(-((xx-x)**2+(yy-y)**2)/(q*q));if(g>G[yy*w+xx])G[yy*w+xx]=g;}}});
-  for(let i=0,j=0;i<G.length;i++,j+=3){const g=G[i];if(g<.004)continue;const a=h(s,i),b=h(s,i+7777777),soft=g*70+g*g*g*190,hot=a<Math.pow(g,.8)*.42?(50+205*b)*Math.min(1,Math.sqrt(g)*1.15):0,one=b>.55&&g<.5?(i%3):-1;
-   out[j]+=soft*1.25+(one<0||one===0?hot*1.1:hot*.15);out[j+1]+=soft*.8+(one<0||one===1?hot*.82:hot*.12);out[j+2]+=soft*.42+(one<0||one===2?hot*.6:hot*.1);}
-  return {...p,bytes:new Uint8Array(out.buffer)};}
+ /* heat: warm wells can't hold their charge. It runs down the column into the wells below, bright charge further than dark.
+    Every column leaks in its own way. No light is added, all that shows is what the picture had there */
+ function flame(p,m,seed){const w=p.width,H0=p.height,src=p.bytes,out=new Uint8Array(src),P=path(m,seed,w,H0),s=P.s,k=w/900,R=(9+26*(m.hot||0))*k,G=new Float32Array(w*H0),r=Math.ceil(R*2.2);let last=-1e9;
+  P.o.forEach(([x,y,l],n)=>{if(l-last<R*.28&&n!==P.o.length-1)return;last=l;const q=R*(.7+.6*nz(s+41,l/(R*1.6))),X=Math.round(x),Y=Math.round(y);for(let b=-r;b<=r;b++){const yy=Y+b;if(yy<0||yy>=H0)continue;for(let a=-r;a<=r;a++){const xx=X+a;if(xx<0||xx>=w)continue;const g=Math.exp(-((xx-x)**2+(yy-y)**2)/(q*q));if(g>G[yy*w+xx])G[yy*w+xx]=g;}}});
+  for(let x=0;x<w;x++){const u=x/k,own=.25+.75*(nz(s+61,u/5)*.6+h(s,(u|0)+3000)*.4),len=(8+70*own*own)*k,fade=Math.exp(-1/len),slow=1-Math.exp(-1/(len*.6)),fast=1-Math.exp(-1/(2.5*k));let t=0,c0=0,c1=0,c2=0;
+   for(let y=0,i=x;y<H0;y++,i+=w){const g=G[i],j=i*3,a=src[j],b=src[j+1],c=src[j+2];t=Math.max(g>.05?Math.min(1,g*1.3)*own:0,t*fade);if(t<.02){c0=a;c1=b;c2=c;continue;}
+    const v=a+b+c>c0+c1+c2?fast:slow;c0+=(a-c0)*v;c1+=(b-c1)*v;c2+=(c-c2)*v;out[j]=a+(c0-a)*t;out[j+1]=b+(c1-b)*t;out[j+2]=c+(c2-c)*t;}}
+  return {...p,bytes:out};}
  return {run:(p,m,seed)=>(m.k==='leak'?flame:blade)(p,m,seed)};
 })();

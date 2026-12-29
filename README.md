@@ -8,12 +8,12 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 
 | Folder | Contents |
 |---|---|
-| `shell/` | the Mac side: window, menus, dialogs, files. `Store.swift` keeps unsaved work and the shelf of devices |
+| `shell/` | the Mac side: window, menus, dialogs, files. `Store.swift` keeps unsaved work and the shelf of devices, `Film.swift` reads and writes clips |
 | `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder. `scene.js` opens pictures and draws the test pictures |
 | | `project.js` saves and opens projects and brings back unsaved work, `check.js` reads files from strangers: only what a camera can have gets through |
-| `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and burns on the sensor, `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
+| `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and the heat on the sensor (they only move or take away what the picture has, nothing is painted on), `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
 | | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks. `glue.js` connects them |
-| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave. `words.js` and `text.js` hold all texts |
+| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave. `words.js`, `text.js` and `more.js` hold all texts |
 | `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
 | `tests/` | the test run and its test-only additions |
 
@@ -33,12 +33,18 @@ Unsaved work is written every 1.5 seconds to `~/Library/Application Support/data
 
 Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size. The exported raw file is written in one piece so other programs can open it, and its stripes land in other places. Other programs also give up on damage earlier than our own reader.
 
+## Clips
+
+MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. `Export Clip` writes H.264 (MP4), `Export Clip as ProRes` a MOV, both at sensor size. A frame that can no longer be read repeats the one before.
+
+The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The input modulator changes resolution, frame rate, speed and moment of what comes in. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
+
 ## Large pictures
 
 The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless changed, 24 at most). Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
-The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects) and 4 (folders and raw files) are done.
+The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects), 4 (folders and raw files) and 5 (video) are done.
 
 `ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.

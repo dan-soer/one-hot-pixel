@@ -146,9 +146,16 @@ const Faults=(function(){
   const T=laws[f]||(laws[f]=Uint8Array.from({length:256},(_,v)=>{const x=(v-128)/128;let b=0,e=2;for(let j=0;j<256;j++){const r=Math.abs((clamp(Math.round(x*32768+32768),0,65535)-32768)/32768-law(j,f));if(r<e){e=r;b=j;}}return b;}));for(let i=0;i<o.length;i++)o[i]=T[a[i]];return {...p,bytes:o};}
 
  // ---------- data
+ /* fewer pixels: each block takes the value in its middle. A signal changes the size from block row to block row */
+ function input(p,q){const w=p.width,h=p.height,a=p.bytes,sg=(q.wires||[]).find(k=>k.port==='size'),s0=clamp((q.size??25)/100,.01,1),wide=Math.max(1,q.wide??1);if(s0===1&&wide===1&&!sg)return p;
+  const o=new Uint8Array(a.length);for(let y=0;y<h;){const s=clamp(s0*(sg?Math.pow(4,sg.at(y/Math.max(1,h-1))):1),.01,1),bh=1/s,bw=bh*wide,n=sg?Math.max(1,Math.round(bh)):0;
+   const y1=Math.min(h,n?y+n:Math.max(y+1,Math.round((Math.floor((y+.5)/bh)+1)*bh))),m=Math.min(h-1,(y+y1-1)>>1)*w;
+   for(let x=0,k=1;x<w;k++){const x1=Math.min(w,Math.max(x+1,Math.round(k*bw))),j=(m+Math.min(w-1,(x+x1-1)>>1))*3;for(let i=(y*w+x)*3,e=(y*w+x1)*3;i<e;i+=3){o[i]=a[j];o[i+1]=a[j+1];o[i+2]=a[j+2];}x=x1;}
+   for(let v=y+1;v<y1;v++)o.copyWithin(v*w*3,y*w*3,(y+1)*w*3);y=y1;}
+  return {...p,bytes:o};}
  function mixer(p,q,other){const a=p.bytes,b=other.bytes,m=b.length,o=new Uint8Array(a.length),mix=clamp((q.mix??50)/100,0,1),mode=q.mode||0,blk=Math.max(1,Math.round(p.width*3*(q.block??8)));
   for(let i=0;i<a.length;i++){const v=b[i%m];o[i]=mode===1?a[i]^(Math.round(v*mix)&255):mode===2?Math.floor(i/blk)%2?b8(a[i]*(1-mix)+v*mix):a[i]:mode===3?hash(i+1)<mix?v:a[i]:b8(a[i]*(1-mix)+v*mix);}return {...p,bytes:o};}
  function feedback(p,q){const x=p.bytes,n=x.length,k=Math.max(1,Math.round(q.passes??4)),s=Math.round(p.width*(q.shift??3)/100)*3+p.width*6,m=q.mix??45,dry=1-m/100;let a=x;for(let i=1;i<=k;i++){const o=new Uint8Array(n);for(let j=0,l=s%n;j<n;j++){o[j]=x[j]*dry+a[l]*m/100;if(++l===n)l=0;}a=o;}return {...p,bytes:a};}
  function hex(p,q){const o=new Uint8Array(p.bytes),n=o.length;for(const h of q.patches||[]){const at=Math.min(n-1,Math.floor(h.x*n));for(let i=0;i<(h.n||1)&&at+i<n;i++)o[at+i]=h.v;}return {...p,bytes:o};}
- return {any,spot,wires,wells,clock,adc,bus,flaky,buffer,processor,flash,power,controller,fat,sound,format,mixer,feedback,hex};
+ return {any,spot,wires,wells,clock,adc,bus,flaky,buffer,processor,flash,power,controller,fat,sound,format,input,mixer,feedback,hex};
 })();

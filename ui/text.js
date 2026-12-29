@@ -22,6 +22,7 @@ const WHERE={
  compressor:'Not in a camera. In music a compressor evens out loud and quiet. It is why radio always sounds equally loud.',
  bitcrusher:'Not in a camera. In music a bitcrusher makes sound as coarse as an old games console.',
  distortion:'Not in a camera. In music distortion overdrives an amplifier. It is the sound of an electric guitar.',
+ input:'Between the source and the camera. Video studios have such a box to fit one signal to another: it is called a scan converter.',
  format:'Cameras do this when they pack a raw file. These formats come from telephones, which squeezed voices into eight bits.',
  waveform:'Not in a camera. Sound programs show a recording as one long wave to cut, reverse and repeat. Here the picture is that recording.',
  mixer:'Some cameras have it as double exposure: two pictures laid on top of each other. In a studio it joins many microphones.',
@@ -30,7 +31,7 @@ const WHERE={
  device:'It is a camera of its own. You can put a camera into a camera.'};
 const HOVER={
  in:'This is the picture you send through the camera. Open one, or drop one onto the window.',out:'This is where the picture leaves the camera. The view on the right shows it.',
- sensor:'It turns light into charge, one tiny well per pixel. Cut it or heat it, and the wells stop working or never stop glowing.',
+ sensor:'It turns light into charge, one tiny well per pixel. Cut it or heat it, and the wells stop working or no longer hold their charge.',
  clock:'It beats the time at which pixels are read. When it stumbles, pixels land in the wrong place.',
  adc:'It measures the charge of each pixel and turns it into a number from 0 to 255.',
  bus:'Eight lines carry every number, one bit each. Cut one, and that bit is missing in the whole picture.',
@@ -47,6 +48,7 @@ const HOVER={
  reverb:'It lays many short echoes over each other, so the picture smears along its rows.',flanger:'It adds an echo whose distance keeps sliding, which leaves moving bands.',
  compressor:'It pulls very light and very dark values towards grey.',bitcrusher:'It leaves only a few steps of brightness and repeats each value many times.',
  distortion:'It pushes values until they hit the end of the scale and fold over.',format:'It rewrites the bytes in another number format, while the picture still reads them the old way.',
+ input:'It changes the picture before the camera gets it: fewer pixels, fewer frames, faster, slower or backwards.',
  waveform:'It treats the picture as one long sound wave. You can reverse, repeat or move a stretch of it.',mixer:'It combines the picture with a second one, byte by byte.',
  hex:'It shows single bytes. You can overwrite each of them by hand.',feedback:'It sends the result round again and mixes it in, a little further along each time.',
  device:'It is a whole camera folded into one part. Open it to change how it looks or what sticks out of it.'};

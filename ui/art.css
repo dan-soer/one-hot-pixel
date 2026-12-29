@@ -9,7 +9,7 @@
 /* pictures that lie in front of the input */
 .turning,.turning .work .dial{cursor:ns-resize!important}
 /* lettering and marks on the near drawings */
-.t{font:13px var(--sans);fill:var(--k);pointer-events:none}.t.sm{font-size:12px}.t.mid{text-anchor:middle}.t.end{text-anchor:end}.t.zl{font-weight:600}.t.sm2{font-size:11px}.zone .tx .t,.b-sensor .t,.t.hd{paint-order:stroke;stroke:var(--p);stroke-width:4;stroke-linejoin:round}
+.t{font:13px var(--sans);fill:var(--k);pointer-events:none}.t.sm{font-size:12px}.t.mid{text-anchor:middle}.t.end{text-anchor:end}.t.zl{font-weight:600}.t.sm2{font-size:11px}
 .hot{cursor:pointer}.pad0{fill:transparent}.hot:hover>.pad0{fill:color-mix(in srgb,var(--k) 16%,transparent)}.board .hot:focus-visible,.areahit:focus-visible,.wend:focus-visible{outline:none;box-shadow:none;stroke:var(--y);stroke-width:2.500}.board g.hot:focus-visible>rect:first-child,.board .areahit:focus-visible,.board .wend:focus-visible{stroke:var(--foc);stroke-width:5}.board .hot:focus-visible text{stroke:none}
 .areahit{fill:transparent;stroke:var(--k);stroke-width:2}.b-sensor .a-grid{stroke:#111;pointer-events:none;opacity:.35}.work .board [data-h=area],.work .cell{cursor:crosshair}
 .mk{fill:none;stroke:var(--r);stroke-width:3;stroke-linecap:round}

@@ -2,7 +2,7 @@
 # Builds build/databand2001.00.app for Apple and Intel Macs. "./build.sh test" builds the version the tests drive.
 set -eu
 cd "${0:A:h}"
-name=databand2001.00; src=(shell/main.swift shell/Store.swift); flags=(-O)
+name=databand2001.00; src=(shell/main.swift shell/Store.swift shell/Film.swift); flags=(-O)
 if [[ "${1:-}" == test ]]; then name=databand-test; src+=(tests/Test.swift); flags=(-Onone -D TESTING); fi
 [[ $(ls ui/fonts/*.otf 2>/dev/null | wc -l) -ge 4 ]] || echo "The fonts are missing in ui/fonts, the app will use those of the Mac. See README.md."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

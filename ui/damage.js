@@ -120,7 +120,7 @@ const Dmg=(function(){
   /* the iron is held still: more and more cells go, at 450 ms they overflow */
   hold(x,y,ms,s){const k=cl(ms/450,0,1);if(k>=1)return spot.bloom(x,y,s);const G=grid(),[c,r]=G.at(x,y);disc(G,c,r,1+k*2.4,'pit');disc(G,c,r,k*1.6,'red');G.put(c,r,'lit');return G.svg();}
  };
- /* marks on the sensor seen from across the bench: a hairline and a glow, no square pixels */
+ /* marks on the sensor seen from across the bench: a hairline and a soft stroke, no square pixels */
  const sensorMark=(m,seed,X,Y)=>{const p=m.pts.map(q=>[X(q[0]),Y(q[1])]),l='M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+(p.length<2?'l3-2':'');
  if(m.k==='leak')return [[34,.18],[20,.35],[8,1]].map(([w,o])=>`<path d="${l}" style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:${w}px;opacity:${o};vector-effect:none"/>`).join('');
  return `<path d="${l}" style="fill:none;stroke:#111;stroke-width:4px;stroke-linejoin:round;vector-effect:none"/>`;};

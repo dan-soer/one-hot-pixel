@@ -47,7 +47,7 @@ const T3=(function(){
  const PORT=58.2;
  const shadow=(P,dx=10,dy=-5)=>poly(hull([...P.map(p=>p3(p[0],p[1],0)),...P.map(p=>p3(p[0]+dx,p[1]+dy,0))]),'gs');
  /* the round post: it looks the same from every side, so a flat wire may come from anywhere */
- const post=k=>{const x=k*PX,y=-k*PX;return poly(ring(6,0,x+2.5,y-1.5),'gs')+poly(ring(4.2,0,x,y),'b oo')+turn([[2.1,0],[2.1,5]],{x,y})+turn([[3.300,5],[3.300,7.500]],{x,y});};
+ const post=k=>{const x=k*PX,y=-k*PX;return poly(ring(4.2,0,x,y),'b oo')+turn([[2.1,0],[2.1,5]],{x,y})+turn([[3.300,5],[3.300,7.500]],{x,y});};
  const lead=(k,to,o={})=>{const x=k*PX,y=-k*PX,d=o.dir||[k*R2,-k*R2,0],l=o.l||9;return cable([[x,y,7.500],[x,y,o.up||15],[to[0]+d[0]*l,to[1]+d[1]*l,to[2]+d[2]*l],to]);};
  const rnd=s=>{let a=(s*2654435761)>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
  return {f,Q,R2,p3,poly,line,raw,hull,shade,solid,ring,seen,at,turn,arc,mer,loop,mv,toward,bar,lens,prism,ngon,rect,plane,front,side,sheet,curve,cable,shadow,post,lead,rnd,PX,PORT,frame,sm};
@@ -177,7 +177,7 @@ const RIG=(function(){
  /* =============================== marks on the body, drawn on its wall, so they bend with it =============================== */
  const WR={
   dent:(m,q)=>{const P=circ(0,0,5,18).map((p,i)=>[p[0]*(1+.13*Math.sin(i*1.900+q*6)),p[1]*.72*(1+.1*Math.cos(i*2.300))]);return m(P,'s1')+m(P.slice(1,9),'d',1)+m(P.slice(4,8).map(([u,v])=>[u*.6,v*.6]),'d',1);},
-  burn:(m,q)=>{const B=(r,k)=>circ(0,0,r,22).map((p,i)=>[p[0]*(1+.2*Math.sin(i*2.100+q*9)),p[1]*(1+.22*Math.cos(i*1.300+q*5))+(p[1]>0?r*.35:0)]);return m(B(6.500),'s1')+m(B(4),'s2')+m(B(3),'s2');},
+  burn:(m,q)=>{const B=(r,k)=>circ(0,0,r,22).map((p,i)=>[p[0]*(1+.2*Math.sin(i*2.100+q*9)),p[1]*(1+.22*Math.cos(i*1.300+q*5))+(p[1]>0?r*.35:0)]);return m(B(6.500),'d')+m(B(4),'d')+m(B(3),'i');},
   scratch:(m,q)=>[0,1,2,3].map(i=>m([[-6+i,3-i*1.500],[-1+i,2-i*1.700+q],[5+i*.7-(i%2)*3,4-i*1.500]],'d',1)).join(''),
   stitch:(m,q)=>{const C=[[-8,-3],[-5,0],[-2,-1.500],[1.500,2],[4,1],[8,4]];let s=m(C,'d2',1);for(let i=0;i<5;i++){const a=C[i],b=C[i+1],c=[(a[0]+b[0])/2,(a[1]+b[1])/2];s+=m([[c[0]-1.300,c[1]+2.500],[c[0]+1.300,c[1]-2.500]],'d2',1);}return s;},
   patch:(m,q)=>{const P=rot(box(-6,-4.500,6,4.500),q*.5-.25);return m(P,'b oo')+P.map((p,i)=>m(circ(p[0]*.78,p[1]*.74,.8,10),i===1?'i':'b e')).join('')+m([[-2,1],[1,2]],'d',1);},
@@ -454,7 +454,7 @@ const RIG=(function(){
   const up=(k,c,d,u)=>{const e=add(c,nrm(d),2.500);if(!u)return lead(k,e,{dir:nrm(d),l:7,up:13});const x=k*T3.PX,q=[[x,-x,7.500],[x*.95,-x*.95,24],add(add(c,nrm(d),16),[0,0,-14]),e];return T3.cable(q);};
   s+=up(-1,c1,d1,g.inup)+up(1,c2,d2,g.outup);
   st.wire.forEach(([a,b,q])=>{if(anc[a]&&anc[b]){const A=anc[a],B=anc[b],m=[(A[0]+B[0])/2,Math.max(A[1],B[1])+5+q*6],d=smooth([A,[lerp(A[0],m[0],.4),lerp(A[1],m[1],.75)],m,[lerp(B[0],m[0],.4),lerp(B[1],m[1],.75)],B]);s+=`<path class="wh np" d="${d}"/><path class="wr np" d="${d}"/><circle class="i np" cx="${f(A[0])}" cy="${f(A[1])}" r="1.100"/><circle class="i np" cx="${f(B[0])}" cy="${f(B[1])}" r="1.100"/>`;}});
-  st.junk.forEach(j=>{const [x,y]=JAT[j.i],L=topPen(x,y,0,1);s+=G('jkl'[j.i],(hit?L.P([[-5,0,-5],[5,0,-5],[5,0,5],[-5,0,5]],0,'hit'):'')+poly(ring(4,0,x+1.200,y-.8,20),'gs')+JK[j.k](L));});
+  st.junk.forEach(j=>{const [x,y]=JAT[j.i],L=topPen(x,y,0,1);s+=G('jkl'[j.i],(hit?L.P([[-5,0,-5],[5,0,-5],[5,0,5],[-5,0,5]],0,'hit'):'')+JK[j.k](L));});
   return s;}
  const count=()=>({bodies:BK.length,front:FK.length,top:TK.length,op:OK.length,states:[FR,TP,OP].reduce((a,S)=>a+Object.values(S).reduce((x,q)=>x+q[0],0),0),marks:WK.length,junk:JKs.length,animals:beast.size});
  return {start,step,read,code,draw,count,live,pets,paint,G2,AK,BK,FK,TK,OK,typ,x:{FR,TP,OP,SF,wallPen,topPen}};
