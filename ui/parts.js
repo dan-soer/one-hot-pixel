@@ -148,7 +148,7 @@ const Art=(function(){
  };
  function device(seed){const h=k=>DataEngine.hash((seed|0)+k*101),lens=38+h(1)*44,Q=16+h(2)*7,top=h(3)*70+18;
   return r(top,8,20+h(6)*16,9)+r(6,16,108,58,'body',4+h(5)*6)+(h(4)>.5?r(6,46,108,8,'y'):r(6,24,108,5,'y'))+`<rect class="a-body a-rim" x="6" y="16" width="108" height="58" rx="${4+h(5)*6}"/>`+circ(lens,46,Q,'body')+circ(lens,46,Q*.74)+circ(lens,46,Q*.36,'inkfill')+circ(lens>60?20:100,34,3,'face')+(h(7)>.5?r(lens>60?14:88,58,18,9,'face'):'');}
- const draw=(t,n,hurt)=>`<svg class="art" viewBox="0 0 120 80" aria-hidden="true">${t==='device'?Frank.draw(n&&n.dev?n.dev.look:Frank.build(1)):(A[t]||A.format)(n)}${hurt&&n&&typeof farDamage==='function'?`<g transform="translate(0 3.600) scale(.2)">${farDamage(n)}</g>`:''}</svg>`;draw.inner=(t,n)=>t==='device'?`<g transform="translate(12 17) scale(.8)">${Frank.draw(n.dev.look)}</g>`:(A[t]||A.format)(n);draw.glyph=glyph;draw.modSign=modSign;return draw;
+ const draw=(t,n,hurt)=>`<svg class="art" viewBox="0 0 120 80" aria-hidden="true">${t==='device'?Frank.small(n.dev.look):(A[t]||A.format)(n)}${hurt&&n&&typeof farDamage==='function'?`<g transform="translate(0 3.600) scale(.2)">${farDamage(n)}</g>`:''}</svg>`;draw.inner=(t,n)=>t==='device'?Frank.small(n.dev.look):(A[t]||A.format)(n);draw.glyph=glyph;draw.modSign=modSign;return draw;
 })();
 const ICON={dice:'<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2.5"/><g class="fill"><circle cx="5.3" cy="5.3" r="1.2"/><circle cx="10.7" cy="10.7" r="1.2"/><circle cx="8" cy="8" r="1.2"/></g></svg>',
  undo:'<svg viewBox="0 0 16 16"><path d="M6 3L2.5 6.5 6 10M3 6.5h6.5a4 3.6 0 010 7H7"/></svg>',redo:'<svg viewBox="0 0 16 16"><path d="M10 3l3.5 3.5L10 10M13 6.5H6.500a4 3.6 0 000 7H9"/></svg>',

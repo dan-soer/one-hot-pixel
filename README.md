@@ -11,7 +11,7 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 | `shell/` | the Mac side: window, menus, dialogs, files |
 | `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder |
 | | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `cuts.js` the scratches and burns on the sensor, `damage.js` the cracks. `glue.js` connects them |
-| | `devices.js` builds the camera creatures, `symbols.js` the symbols on the bottom line, `scopes.js` histogram, vectorscope and audio wave. `words.js` and `text.js` hold all texts |
+| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave. `words.js` and `text.js` hold all texts |
 | `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
 | `tests/` | the test run and its test-only additions |
 

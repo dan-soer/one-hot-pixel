@@ -47,16 +47,18 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
         #if TESTING
-        let split = 0.0, look = "dark", ink = "black"
+        let split = 0.0, look = "dark", ink = "black", creator = "''"
         #else
         let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
         let look = UserDefaults.standard.string(forKey: "Look") ?? "auto"   // auto follows the Mac
+        let name = UserDefaults.standard.string(forKey: "Creator") ?? ""   // who signs the devices
+        let creator = (try? JSONEncoder().encode(name)).flatMap { String(data: $0, encoding: .utf8) } ?? "''"
         let ink = UserDefaults.standard.string(forKey: "Ink") == "blue" ? "blue" : "black"
         #endif
         dress(look)
         let theme = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)';window.startCreator=\(creator)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
         config.preferences.isElementFullscreenEnabled = true
@@ -272,6 +274,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             if let t = q["title"] as? String { window.title = "\(t) — \(appName)" }
             #if !TESTING
             if let l = q["look"] as? String { UserDefaults.standard.set(l, forKey: "Look") }
+            if let c = q["creator"] as? String { UserDefaults.standard.set(c, forKey: "Creator") }
             if let i = q["ink"] as? String { UserDefaults.standard.set(i, forKey: "Ink") }
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
@@ -383,7 +386,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         _ = menu("Device", [page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s"), page("Import Device…", "openDevice"), .separator(),
             page("Repair All", "repairAll"), page("Shutter", "shutter", "s", [])])
         _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
-            page("Variant Tree", "tree", "6"), page("Folder", "folder", "7"), .separator(),
+            page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),
             page("Histogram", "hist", "g", []), page("Vectorscope", "vector", "v", []), page("Audio Wave", "wave", "a", []), .separator(),
             page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), .separator(),
             page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(),

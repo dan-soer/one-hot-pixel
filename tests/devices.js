@@ -1,0 +1,25 @@
+// Devices: the three to begin with, tinkering, saving with creator and note, files from others.
+await idle();const px=()=>sum(result.rgb.bytes),inner=d=>d.nodes.filter(k=>k.type!=='in'&&k.type!=='out'),A=DB.devs.slice();
+ok(A.length===3&&A.every(d=>inner(d.dev).length>=5&&d.dev.by==='Claude'&&d.dev.note.length>40&&/^\w+$/.test(d.name)),'three devices, five parts or more, one word, signed, with a note',JSON.stringify(A.map(d=>[d.name,inner(d.dev).length])));
+/* each of them changes the picture, and an oscillator can be plugged into Wave */
+{const a=px();for(const d of A){const n=DB.addPart({dev:{...d.dev,name:d.name}});await idle();ok(result.ok&&px()!==a,d.name+' changes the picture');
+ if(d.name==='Wave'){const b=px(),o=DB.addPart({type:'osc'});await idle();DB.whole(1);await wait(200);const p=el(`#ports .pl[data-n="${o.id}"][data-kind="out"]`),q=el(`#ports .pl[data-n="${n.id}"][data-kind="ctl"]`);ok(!!p&&!!q,'Wave shows a socket');for(const t of ['pointerover','pointermove'])el(`#parts [data-id="${o.id}"]`).dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:mid(p)[0]-9,clientY:mid(p)[1]}));await wait(60);await drag2(mid(p),mid(q));ok(S.patch.some(c=>c.to===n.id)&&result.ok&&px()!==b,'an oscillator plugged into it moves the picture');}
+ while(S.nodes.some(k=>k.id===n.id))await key('z',{cmd:true,code:6});}ok(px()===a,'undo takes them off again');}
+/* the box: click on parts, right click goes back, Random counts as a step */
+fromMac('saveDevice',{});await wait(150);const H=()=>el('#fkStage').innerHTML,pc=i=>el(`#fkStage [data-i="${i}"]`),hit=async i=>{pc(i).dispatchEvent(new MouseEvent('click',{bubbles:true}));await wait(20);};
+{const s=[H()],bare=h=>h.replace(/ kick/g,'');for(const i of ['o','b','o','b'])if(pc(i)){await hit(i);s.push(H());}$('fkNew').click();s.push(H());await hit('b');s.push(H());ok(new Set(s.map(bare)).size===s.length,'every click does something',s.length);let good=true;for(let i=s.length-2;i>=0;i--){await right('#fkStage');good=good&&bare(H())===bare(s[i]);}ok(good,'right click takes back every step, Random too');await right('#fkStage');ok(bare(H())===bare(s[0]),'one too many does nothing');}
+await shot('save-device');$('fkIn').value='Fog';$('fkBy').value='Mira <b>';$('fkNote').value='Two "echoes" <img src=x>';await hit('o');await tap('#fkOk');
+ok(DB.devs[0].name==='Fog'&&DB.devs[0].dev.by==='Mira <b>'&&/echoes/.test(DB.devs[0].dev.note)&&$('modal').hidden,'saved with name, creator and note');
+fromMac('saveDevice',{});await wait(100);ok($('fkBy').value==='Mira <b>'&&!$('fkNote').value,'the creator is remembered, the note is not');await key('\u001b',{code:53});
+/* Opt over a device, in the drawer and on the bench */
+const over=async(e,on=true)=>{const [a,b]=mid(e);dispatchEvent(new PointerEvent('pointermove',{clientX:a,clientY:b}));DB.setAlt(true);await wait(60);const t=$('card').hidden?'':$('card').textContent,bad=!!$('card').querySelector('img,b');DB.setAlt(false);return [t,bad];};
+{const [t,bad]=await over('#shelf .item');ok(/Fog/.test(t)&&/Mira <b>/.test(t)&&/"echoes" <img/.test(t)&&!bad,'Opt in the drawer shows creator and note, as plain text',t);}
+const w=DB.addPart({dev:{...A[1].dev,name:'Wave'}});await idle();DB.whole(1);await wait(200);{const [t]=await over(`#parts [data-id="${w.id}"] .th`);ok(/Claude/.test(t)&&/oscillator/.test(t),'and on the bench',t);}
+/* on the bench, opened: clicking tinkers with it, the picture stays */
+{const a=px(),l=w.dev.look,W=()=>S.nodes.find(k=>k.id===w.id).dev.look;DB.openPart(w.id);await wait(700);await shot('device-near');const e=()=>el('#parts .open .pc[data-i="o"] .hit');await tap(e());ok(W()!==l&&px()===a,'a click on a part changes the device, not the picture',W());const c=W();await tap(e());await right(e());await idle();ok(W()===c,'right click goes one step back');
+ const f=[...document.querySelectorAll('#ports .pl')].filter(p=>p.dataset.n===w.id&&p.dataset.kind!=='ctl').map(p=>mid(p)),t=el('#parts .open .th').getBoundingClientRect();ok(f.length===2&&f.every(p=>p[0]>t.left-6&&p[0]<t.right+6&&p[1]>t.top&&p[1]<t.bottom),'the cables end at its posts');DB.leave(true);await idle();}
+/* files: ours come back the same, older and broken ones are understood or refused */
+{const file=(o,n='x.dbdevice')=>({name:n,get:async()=>new Blob([typeof o==='string'?o:JSON.stringify(o)])}),d=JSON.parse(JSON.stringify(DB.devs.find(q=>q.name==='Fog').dev));await DB.take([file(d)]);ok(DB.devs[0].dev.look===d.look&&DB.devs[0].dev.by===d.by&&DB.devs[0].dev.note===d.note,'a device file keeps looks, creator and note');
+ await DB.take([file({...d,name:'Old',by:undefined,note:undefined,look:{outer:'Frog',inner:'Flower',lens:'Glass',a:'Dish',b:'Fern'}})]);const o=DB.devs[0].dev.look;ok(DB.devs[0].name==='Old'&&typeof o==='string'&&!!el('#shelf .item svg path'),'a file from before gets a new housing',o);
+ await DB.take([file({...d,name:'Odd',look:'"><img src=x onerror=alert(1)>'})]);ok(/^[0-9a-z]+$/.test(DB.devs[0].dev.look),'a look that is none is replaced');const k=DB.devs.length;await DB.take([file('{"nodes":[]}')]);ok(DB.devs.length===k,'a broken file is refused');}
+await done();
