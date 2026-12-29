@@ -1,5 +1,5 @@
 // Trackpad, dials, the picture views, the screens on top, and bytes that must not change between versions.
-await idle();const vis=q=>{const e=el(q);return !!e&&!e.hidden&&e.getBoundingClientRect().width>0;},look=()=>{const m=$('world').getAttribute('transform').match(/-?[\d.]+/g).map(Number);return {x:m[0],y:m[1],z:m[2]};};
+await idle();await wait(800);/* a slow Mac has to have drawn the bench before it can be scrolled */const vis=q=>{const e=el(q);return !!e&&!e.hidden&&e.getBoundingClientRect().width>0;},look=()=>{const m=$('world').getAttribute('transform').match(/-?[\d.]+/g).map(Number);return {x:m[0],y:m[1],z:m[2]};};
 {const a=look();await swipe2(300,500,12,-9);const b=look();ok(b.z===a.z&&Math.abs(b.x-a.x)>40&&Math.abs(b.y-a.y)>30,'two fingers move the bench without zooming',JSON.stringify([a,b]));
  const e=mid(part('sensor')),w0=(e[0]-look().x)/look().z;await pinch2(...e,1.6);const c=look();ok(c.z>b.z*1.5&&Math.abs((e[0]-c.x)/c.z-w0)<2,'a pinch zooms towards the pointer',c.z);await key('0');await wait(400);ok(Math.abs(look().z-a.z)<.02,'0 shows the whole bench');}
 /* a dial turns at once, stops at once, one step back per turn */
@@ -34,7 +34,7 @@ fromMac('image',{});await idle();
 /* tips and cards */
 {const [x,y]=mid(part('adc'));dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y}));await wait(700);ok(vis('#tip')&&/A\/D Converter/i.test($('tip').textContent),'resting on a part tells what it is',$('tip').textContent.slice(0,40));DB.setAlt(true);await wait(300);ok(vis('#card')&&!vis('#tip'),'Option opens the card');DB.setAlt(false);ok(!vis('#card'),'letting go closes it');}
 /* after quick changes the last one counts */
-{const id=at('clock').id;for(let i=0;i<8;i++){node(id).p.d.frequency=100+i*9;DB.done();}await idle();const r=await Render.run('back',clone(S),'exact'),b=$('pic').getContext('2d').getImageData(0,0,300,300).data,c=document.createElement('canvas');c.width=r.image.width;c.height=r.image.height;c.getContext('2d').drawImage(r.image,0,0);ok(sum(c.getContext('2d').getImageData(0,0,300,300).data)===sum(b),'after quick changes the picture shows the last one');}
+{const id=at('clock').id;for(let i=0;i<8;i++){node(id).p.d.frequency=100+i*9;DB.done();}await idle();const r=await Render.run('back',clone(S),'exact'),b=$('pic').getContext('2d').getImageData(0,0,300,300).data,c=document.createElement('canvas');c.width=r.image.width;c.height=r.image.height;c.getContext('2d').drawImage(r.image,0,0);const far=apart(c.getContext('2d').getImageData(0,0,300,300).data,b);ok(far<=3,'after quick changes the picture shows the last one',far);}
 /* a fully broken part still lets something of the picture through */
 {const p=JSON.stringify(at('adc').p);at('adc').p.z={hold:5};DB.done();await idle();const b=result.rgb.bytes,s=new Set;for(let i=0;i<b.length;i+=997)s.add(b[i]);ok(s.size>40,'Sample & Hold at its worst is not black',s.size);at('adc').p=JSON.parse(p);DB.done();await idle();}
 /* bytes that must stay as they are */

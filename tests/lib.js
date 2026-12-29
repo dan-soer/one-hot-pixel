@@ -10,6 +10,10 @@ const area=()=>{const r=el('#parts .open .areahit').getBoundingClientRect();retu
 const right=async(e,x,y)=>{const t=typeof e==='string'?el(e):e,[a,b]=x===undefined?mid(t):[x,y],v=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:a,clientY:b});t.dispatchEvent(v);await wait(30);return v.defaultPrevented;},menuOf=()=>$('menu').hidden?[]:[...document.querySelectorAll('#menu button')].map(b=>b.querySelector('span').firstChild.textContent),choose=async t=>{const b=[...document.querySelectorAll('#menu button')].find(b=>b.querySelector('span').firstChild.textContent===t);if(b)b.click();await idle();return !!b;};
 const swipe2=async(x,y,dx,dy,n=8,natural=false)=>{await Mac.send({do:'wheel',x,y,dx,dy,natural,phase:1});for(let i=1;i<n;i++)await Mac.send({do:'wheel',x,y,dx,dy,natural,phase:2});await Mac.send({do:'wheel',x,y,dx:0,dy:0,phase:4});await idle();};
 const pinch2=async(x,y,to)=>{const t=document.elementFromPoint(x,y),ev=(k,s)=>t.dispatchEvent(Object.assign(new Event(k,{bubbles:true,cancelable:true}),{scale:s,clientX:x,clientY:y}));ev('gesturestart',1);for(let i=1;i<=8;i++){ev('gesturechange',1+(to-1)*i/8);await wait(12);}ev('gestureend',to);await idle();};
+/* the largest difference of any colour: another graphics chip may round by a step or two, another picture is far off */
+const apart=(a,b)=>{let m=a.length===b.length?0:999;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-b[i]));return m;};
+/* until an element has come to rest: how long the bench takes to move depends on how busy the Mac is */
+const still=async q=>{let a='',same=0;for(let i=0;i<60&&same<3;i++){const e=el(q),b=e?mid(e).map(Math.round).join():'';same=b&&b===a?same+1:0;a=b;await wait(50);}};
 const errs=[];addEventListener('error',e=>errs.push(e.message+' '+(e.filename||'')+':'+e.lineno));addEventListener('unhandledrejection',e=>errs.push(String(e.reason&&e.reason.stack||e.reason)));
 addEventListener('securitypolicyviolation',e=>errs.push('CSP '+e.violatedDirective+' '+e.blockedURI));
 const done=async()=>{ok(!errs.length,'no script errors',errs.join(' | '));await say(fails?`${fails} FAILED`:'ALL PASSED');};

@@ -2,7 +2,7 @@
 await idle();
 ok(location.href==='databand://app/index.html'&&result.ok&&$('pic').width===900,'app starts and shows a picture');
 ok(n()===1&&S.nodes.length===8,'a camera stands on the bench');
-const px=()=>sum($('pic').getContext('2d').getImageData(0,0,300,300).data),p0=px();
+const px=()=>sum($('pic').getContext('2d').getImageData(0,0,300,300).data),p0=px(),first=$('pic').getContext('2d').getImageData(0,0,300,300).data;
 await tap(part('sensor'));ok(ui.open===at('sensor').id,'click leans in');
 await key('\u001b',{code:53});ok(!ui.open&&n()===1,'a visit without a change keeps no variant',n());
 await tap(part('sensor'));{const m=()=>at('sensor').p.marks.length,P=area();
@@ -34,7 +34,7 @@ fromMac('saveSelection',{});await wait(100);ok(!$('modal').hidden,'Save Selectio
 {const d=at('device'),a=px(),k=S.nodes.length;DB.openUp(d.id);await idle();await wait(400);ok(S.nodes.length===k+1&&S.groups.length===1&&px()===a,'opened up, the picture stays the same');await shot('open-device');const r=el('#gtop [data-g] rect').getBoundingClientRect();await click(r.x+r.width/2,r.bottom-1);ok(!(S.groups||[]).length&&S.nodes.length===k&&px()===a,'a click on the dotted frame closes it again',S.nodes.length);}
 /* compare: a variant from the tree goes to the left */
 {const k=n();DB.openPart(at('clock').id);await idle();at('clock').p.d.frequency=150;DB.done();await idle();DB.tree();await wait(100);await tap('.vt[data-v="1"]');ok(n()===k+1&&DB.cur.id===1,'opening another variant keeps the work first',n()-k);await key('z',{cmd:true,code:6});ok(S.nodes.some(q=>q.type==='device'),'and undo leads back');
- DB.left=DB.V.list[0];DB.view('compare');await idle();ok(sum($('picB').getContext('2d').getImageData(0,0,300,300).data)===p0,'Compare shows the chosen variant on the left');await shot('compare');DB.view('image');}
+ DB.left=DB.V.list[0];DB.view('compare');await idle();const far=apart($('picB').getContext('2d').getImageData(0,0,300,300).data,first);ok(far<=3,'Compare shows the chosen variant on the left',far);await shot('compare');DB.view('image');}
 /* files */
 await fromMac('open',{});await idle();await wait(300);await idle();{const l=Folder.list.map(k=>k.name.normalize('NFC'));ok(l.length===4&&l.join()==='b 2.jpg,b 10.png,single.png,ü.heic','opens a folder and files, sorted by number',l.join());ok($('pic').width===1000,'the first one is in the camera',$('pic').width);ok(DB.side==='folder','the folder shows itself');await shot('folder');}
 {DB.setAlt(false);const f=()=>curMedia().name;await key('\uF701',{code:125,alt:true});ok(f()==='b 10.png','⌥↓ goes on by one picture',f());await key('\uF700',{code:126,alt:true});ok(f()==='b 2.jpg','⌥↑ goes back by one',f());const u=DB.undoN;ok(u===DB.undoN,'');}
