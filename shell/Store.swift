@@ -7,6 +7,8 @@ final class Store {
     /// what a crash left behind moves here: its pictures are still in use while the new state is written
     private var old: URL { home.appendingPathComponent("Recovery before") }
     private var shelf: URL { home.appendingPathComponent("Devices") }
+    /// clips that came inside a project. Whatever unsaved work does not need is removed at the next start
+    private var clips: URL { home.appendingPathComponent("Clips") }
     private var tried: URL { home.appendingPathComponent("tried") }
 
     init() {
@@ -54,15 +56,29 @@ final class Store {
             let has = { (d: URL) in self.fm.fileExists(atPath: d.appendingPathComponent("work.json").path) }
             if has(now) { try? fm.removeItem(at: old); try? fm.moveItem(at: now, to: old) }
             guard has(old), let d = try? Data(contentsOf: old.appendingPathComponent("work.json")), let w = try? JSONDecoder().decode(Work.self, from: d) else {
-                for d in [now, old] { try? fm.removeItem(at: d) }
+                for d in [now, old, clips] { try? fm.removeItem(at: d) }
                 return nil
             }
             var files = w.paths.mapValues { URL(fileURLWithPath: $0) }.filter { fm.isReadableFile(atPath: $0.value.path) }
+            let used = Set(files.values.map { $0.lastPathComponent })
+            for f in (try? fm.contentsOfDirectory(at: clips, includingPropertiesForKeys: nil)) ?? [] where !used.contains(f.lastPathComponent) { try? fm.removeItem(at: f) }
             for f in (try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "bin" {
                 files[f.deletingPathExtension().lastPathComponent] = f
             }
             return (w.json, files, w.project.map { URL(fileURLWithPath: $0) }.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil }, fm.fileExists(atPath: tried.path))
         }
+    }
+    func clip(_ ending: String, _ size: Int, _ read: (Int, Int) -> Data?) -> URL? {
+        let e = ending.count < 8 && ending.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } && !ending.isEmpty ? ending : "mov"
+        let u = clips.appendingPathComponent(UUID().uuidString + "." + e)
+        do {
+            try fm.createDirectory(at: clips, withIntermediateDirectories: true)
+            try Data().write(to: u)
+            let f = try FileHandle(forWritingTo: u); defer { try? f.close() }
+            var at = 0
+            while at < size { let n = min(1 << 24, size - at); guard let d = read(at, n) else { throw CocoaError(.fileReadCorruptFile) }; try f.write(contentsOf: d); at += n }
+            return u
+        } catch { try? fm.removeItem(at: u); return nil }
     }
     private func away(_ u: URL) -> Bool {
         #if TESTING

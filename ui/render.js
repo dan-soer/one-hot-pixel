@@ -1,22 +1,27 @@
 /* The window's side of worker.js. Four workers: "quick" makes the previews while you drag, "front" the exact picture,
    "back" the small pictures of the variants, the left side of Compare and the numbers on a card, "files" opens pictures. */
 const Render=(function(){
- let n=0;const MB={quick:120e6,front:600e6,back:250e6,files:1e6,series:250e6};
- function start(name){const o={jobs:new Map(),has:new Set(),w:new Worker('worker.js')};o.w.postMessage({limit:MB[name]});
+ let n=0;const MB={quick:200e6,front:600e6,back:250e6,files:1e6};
+ function start(name){const o={jobs:new Map(),has:new Set(),w:new Worker('worker.js',{name})};o.w.postMessage({limit:MB[name]||250e6});
   const fail=msg=>{o.w.terminate();const l=[...o.jobs.values()];Object.assign(o,start(name));l.forEach(f=>f({ok:false,kind:'error',msg}));};
   o.w.onmessage=e=>{const d=e.data,f=o.jobs.get(d.id);o.jobs.delete(d.id);f&&f(d);};
   o.w.onerror=e=>{e.preventDefault();fail('The picture engine stopped: '+e.message);};return o;}
- const lanes=Object.fromEntries(Object.keys(MB).filter(k=>k!=='series').map(k=>[k,start(k)]));
+ const lanes=Object.fromEntries(Object.keys(MB).map(k=>[k,start(k)]));
  /* a worker gets each picture once, just before it first needs it, and forgets it when others have come since */
  async function hand(o,s){const need=new Set([s.file,...s.nodes.map(k=>k.p.b)].filter(Boolean));for(const id of need){if(o.has.delete(id)){o.has.add(id);continue;}const m=await Folder.need(id).catch(()=>null);if(!m)continue;o.has.add(id);const d=await m.parcel();o.w.postMessage({media:d},d.base?[d.base]:[]);}
   for(const id of o.has){if(o.has.size<=4)break;if(!need.has(id)){o.has.delete(id);o.w.postMessage({forget:id});}}}
  const ask=(o,id,msg)=>o.closed?Promise.resolve({ok:false,stopped:true}):new Promise(f=>{o.jobs.set(id,f);o.w.postMessage(msg);});
  /* size: 'exact' or a number for a preview. look: {nodes, source, damage} asks for more than the finished picture, same leaves the picture itself out because the window has it */
- /* how: 'png' or 'raw' for a file. The lane "series" only exists while a folder is written */
- function run(lane,s,size,look,how){const o=lanes[lane]||(lanes[lane]=start(lane)),id=++n,p=(o.chain=(o.chain||Promise.resolve()).then(()=>hand(o,s),()=>hand(o,s))).then(()=>ask(o,id,{job:{id,s,size,look,png:how==='png',raw:how==='raw'}}));p.id=id;return p;}
+ /* how: 'png' or 'raw' for a file, 'rgb' for a frame of a film, 'play' while it plays. Other lanes than these four only exist while something is exported */
+ function run(lane,s,size,look,how){const o=lanes[lane]||(lanes[lane]=start(lane)),id=++n,p=(o.chain=(o.chain||Promise.resolve()).then(()=>hand(o,s),()=>hand(o,s))).then(()=>ask(o,id,{job:{id,s,size,look,how:how==='play'?null:how,play:how==='play'}}));p.id=id;return p;}
  async function open(file){const id=++n,r=await ask(lanes.files,id,{open:{id,file}});if(!r.ok)throw Error('“'+file.name+'” could not be read as a picture.');return {W0:r.W0,H0:r.H0,base:r.base,file};}
+ /* a clip: the Mac looks into it and hands over its first frame */
+ async function clip(e){const no=()=>Error('“'+e.name+'” could not be read as a film clip.'),src=await e.link(),i=src&&await Mac.send({do:'film',id:src});if(!i)throw no();
+  const k=Math.min(1,1600/Math.max(i.w,i.h)),w=Math.round(i.w*k),h=Math.round(i.h*k),r=await fetch(`/frame/window/${src}/${w}/${h}/0`);if(!r.ok)throw no();
+  const a=new Uint8Array(await r.arrayBuffer()),base=Scene.mk(w,h),x=base.getContext('2d'),im=x.createImageData(w,h);for(let p=0,q=0;p<a.length;p+=3,q+=4){im.data[q]=a[p];im.data[q+1]=a[p+1];im.data[q+2]=a[p+2];im.data[q+3]=255;}x.putImageData(im,0,0);
+  return {kind:'clip',W0:i.w,H0:i.h,fps:i.fps,step:i.step,frames:i.frames,src,base,cuts:e.cuts};}
  const close=lane=>{const o=lanes[lane];if(!o)return;delete lanes[lane];o.closed=true;o.w.terminate();[...o.jobs.values()].forEach(f=>f({ok:false,stopped:true}));};
- return {run,open,close,stop:(lane,id)=>lanes[lane].w.postMessage({stop:id})};
+ return {run,open,clip,close,stop:(lane,id)=>lanes[lane].w.postMessage({stop:id})};
 })();
 /* The pictures of the opened folder. A folder can hold hundreds, so only the ones in use are kept in memory:
    an entry is {id, name, get}, and becomes a full picture when it is needed */
@@ -24,12 +29,12 @@ const Folder=(function(){
  let list=[],wait=new Map();
  const entry=id=>list.find(k=>k.id===id);let n=0;
  async function need(id){const m=media.find(k=>k.id===id);if(m){media.splice(media.indexOf(m),1);media.push(m);return m;}if(wait.has(id))return wait.get(id);const e=known.get(id);if(!e)return null;
-  const p=(async()=>{const m=Scene.item({...await Render.open(await e.get()),id:e.id,name:e.name});media.push(m);const keep=new Set([S.file,id,...S.nodes.map(k=>k.p.b)]);for(let i=0;media.length>10&&i<media.length;)if(!keep.has(media[i].id)&&known.has(media[i].id))media.splice(i,1);else i++;return m;})();
+  const p=(async()=>{const m=Scene.item({...await (e.clip?Render.clip(e):Render.open(await e.get())),id:e.id,name:e.name});media.push(m);const keep=new Set([S.file,id,...S.nodes.map(k=>k.p.b)]);for(let i=0;media.length>10&&i<media.length;)if(!keep.has(media[i].id)&&known.has(media[i].id))media.splice(i,1);else i++;return m;})();
   wait.set(id,p);try{return await p;}finally{wait.delete(id);}}
  const known=new Map();
- const make=f=>{const e={id:'f'+(++n),name:f.name,size:f.size,src:f.src,dir:f.dir,get:f.get||(async()=>f)};known.set(e.id,e);return e;};
+ const make=f=>{const e={id:'f'+(++n),name:f.name,size:f.size,src:f.src,dir:f.dir,get:f.get||(async()=>f)};if(f.clip){e.clip=1;e.cuts=f.cuts;/* a clip needs a file of its own on the Mac */let p=null;e.link=()=>e.src?Promise.resolve(e.src):p||(p=f.link().then(s=>{p=null;return e.src=s;}));}known.set(e.id,e);return e;};
  /* a picture as a file to keep: its bytes are in memory, in a file, or it is one the app draws itself */
- const item=id=>{const m=media.find(k=>k.id===id),e=known.get(id);if(m&&m.gen)return {id,name:m.name,gen:true};if(!e)return null;return {id,name:e.name,size:e.size,src:e.src,get:async()=>m&&m.file||e.get()};};
+ const item=id=>{const m=media.find(k=>k.id===id),e=known.get(id);if(m&&m.gen)return {id,name:m.name,gen:true};if(!e)return null;return {id,name:e.name,size:e.size,src:e.src,...(e.clip?{clip:1,cuts:e.cuts,link:e.link}:{}),get:async()=>m&&m.file||e.get()};};
  const own=items=>{list=items;items.forEach(m=>{if(!known.has(m.id)&&!media.includes(m))media.push(m);});};
  /* another project: only its pictures stay */
  const swap=(items,all)=>{const keep=new Set([...items,...all].map(e=>e.id));for(const id of [...known.keys()])if(!keep.has(id))known.delete(id);for(let i=media.length;i--;)if(!keep.has(media[i].id)&&!media[i].gen)media.splice(i,1);own(items);};

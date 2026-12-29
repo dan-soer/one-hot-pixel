@@ -1,6 +1,8 @@
 /* Sends a picture through the parts on the bench: follows the cables, asks faults.js for each part, puts converters where the
    kind of data changes, and remembers what it has already worked out.
    ctx: {source, media, stages, pause, exp, frame, fps, width, height, cell, unit}. flat: a file in one piece, for other programs, and not in tiles. cell: passes over a large picture, see bytes.js.
+   A clip also has frames, keys (where its full pictures are) and film, a name for it. source(node, frame) gives any of its frames. short: a preview may
+   follow the movement over the last few frames only.
    unit: how large this picture is compared with one of the usual size, 1 unless it is a quick preview. */
 const Engine=(function(){
  const {hash:H,clamp,passes,thin,resize}=Bytes,F=Faults;
@@ -26,14 +28,14 @@ const Engine=(function(){
  /* a part that expects an earlier kind of data gets it through a converter */
  function converter(g,e){const t=g.nodes.find(n=>n.id===e.to),f=outType(g,e.from);if(!t||f==='any'||t.type==='out')return null;const want=t.type==='device'?'pixels':TYPE[RANK[t.type]];if(!want||e.port&&f!=='file')return null;return TYPE.indexOf(f)>TYPE.indexOf(want)?{from:f,to:want,mode:e.conv||(f==='file'?'decode':'clean')}:null;}
  async function visit(g,id,ctx,seen,depth){
-  const n=g.nodes.find(x=>x.id===id);if(n.type==='in')return ctx.source(n);
-  if(seen.includes(id)){if(depth>=2)return ctx.source(g.nodes.find(x=>x.type==='in'));seen=[];depth++;}
+  const n=g.nodes.find(x=>x.id===id);if(n.type==='in')return ctx.source(n,ctx.frame||0);
+  if(seen.includes(id)){if(depth>=2)return ctx.source(g.nodes.find(x=>x.type==='in'),ctx.frame||0);seen=[];depth++;}
   seen=[...seen,id];
   const A=await feed(g,n,0,ctx,seen,depth);if(n.type==='out')return A;
   let B=null;const side=edgeTo(g,id,1),m=n.p.b&&ctx.media&&ctx.media(n.p.b);
-  if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;B={key:'b'+n.p.b+w+'x'+h,pkt:await m.at(w,h)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
-  const sg=Sig.key(g,n.id),dev=n.type==='device',live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
-  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live?'f'+(ctx.frame||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
+  if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;const f=(ctx.frame||0)%(m.frames||1);B={key:'b'+n.p.b+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
+  const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='sensor'&&n.p.fps||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
+  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
   let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
   if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};
   return {key,pkt};
@@ -54,27 +56,33 @@ const Engine=(function(){
   const now=Math.floor(H(((ctx.exp||0)*7919+(ctx.frame||0)*104729+seed)|0)*2e9);
   const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),tile),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
   switch(t){
-   case 'sensor':{let p=rgb();const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
+   case 'sensor':{let p=rgb();
+    /* fewer pictures a second: each one stays until the next is taken */
+    const fps=ctx.fps||12,f=ctx.frame||0;if(ctx.frames>1&&q.fps<fps){const k=Math.min(f,Math.ceil(Math.floor(f*q.fps/fps+1e-6)*fps/q.fps-1e-6));if(k!==f)p=pixels(await feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth),n.id);}
+    /* fewer pixels: all damage happens on the small sensor, so it is as coarse as the picture */
+    const W0=p.width,H0=p.height,long=Math.max(W0,H0);if(q.res<long){const c=Math.max(1,Math.round(cell*q.res/long)),s=v=>Math.max(1,Math.round(v*q.res/long/c))*c;return resize(await apply(g,{...n,p:{...q,res:undefined,fps:undefined}},{key:A.key+'small'+q.res+'/'+f,pkt:resize(p,s(W0),s(H0))},B,{...ctx,cell:c},seen,depth),W0,H0);}
+    const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
     p=each(p,x=>F.wires(x,{routes:w.routes,cut:w.cut.map(c=>c===1),wires,keep:keepT}));
     p=F.wells(p,{faults:marks.filter(m=>m.k!=='scratch'&&!drawn(m)).map(m=>({kind:m.k,x:m.x,y:m.y,seed:m.seed})),seed},cell);
     for(const m of marks)if(drawn(m))p=Cut.run(p,m,seed);
     const cut=w.cut.map((c,i)=>c===2&&H(now+i*77)<.55);if(cut.some(Boolean))p=each(p,x=>F.wires(x,{cut}));
     return F.wells(p,{faults:Object.keys(lv).filter(k=>lv[k]).map((k,i)=>({kind:LIVE[k],x:.5,y:H(now+i*13),seed:now+i*991})),seed:0},cell);}
    case 'clock':case 'adc':return each(rgb(),x=>F[t](F[t](x,{...d,faults:z,seed,wires,keep:keepT}),{faults:lv,seed:now,keep:keepL}));
-   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},flat=A.pkt.kind==='file',s={opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:t==='board'?Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)):[],swing:60*unit,step:flat?1:3,seed,wires,keep:keepT},lines=q.loose||[];
+   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},flat=A.pkt.kind==='file',s={from:L.from,opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:t==='board'?Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)):[],swing:60*unit,step:flat?1:3,seed,wires,keep:keepT},lines=q.loose||[];
     return each(A.pkt,x=>{const p=F.bus(x,s);return lines.length?F.flaky(p,{lines,seed:now}):p;});}
    case 'buffer':{const p=rgb(),b=B&&resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>{const o=b&&same(b);return F.buffer(F.buffer(x,{faults:z,seed,wires,keep:keepT},o),{faults:lv,seed:now},o);});}
    case 'processor':{const own=(q.quant||[]).some(v=>v!=null);return each(rgb(),x=>{const p=F.processor(x,{faults:z,matrix:q.matrix,seed,wires,keep:keepT});return own?Jpeg.decode(Jpeg.encode(p,88,q.quant)):p;});}
    case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
    case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:lv.write},seed:now},by);return f;}
    case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
-   case 'video':return video(n,A,B,cell,wires);
-   case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const [i,s]=c.port.split('.');return [{...c,to:i,port:s}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,source:async()=>A},[],0)).pkt;}
+   case 'video':return ctx.frames>1?film(g,n,A,ctx,seen,depth):video(n,A,B,cell,wires);
+   case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const [i,s]=c.port.split('.');return [{...c,to:i,port:s}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}
    case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,d,same(b)));}
    case 'feedback':return each(rgb(),x=>F.feedback(x,d));
    case 'hex':return each(A.pkt,x=>F.hex(x,q));
    case 'format':return each(A.pkt,x=>F.format(x,d));
-   default:return each(A.pkt,x=>F.sound(t,x,{...d,action:q.action,clip:q.clip,mode:q.mode||'high',keep:keepT}));
+   /* sound: the bytes in the order they lie in, or sorted by colour. A file has no colours to sort */
+   default:{const o={...d,action:q.action,clip:q.clip,mode:q.mode||'high',keep:keepT};return each(A.pkt,x=>q.order==='planar'&&x.kind==='rgb'?Bytes.planar(F.sound(t,Bytes.planes(x),o)):F.sound(t,x,o));}
   }}
 
  // ---------- movement between two stills, for the video chip
@@ -86,6 +94,37 @@ const Engine=(function(){
  function warp(p,m,k){const w=p.width,h=p.height,o=new Uint8Array(p.bytes.length),a=p.bytes;for(let y=0,i=0;y<h;y++){const by=Math.floor(y/m.B);for(let x=0;x<w;x++,i+=3){const q=(by*m.nx+Math.floor(x/m.B))*2,j=(clamp(y+Math.round(m.mv[q+1]*k),0,h-1)*w+clamp(x+Math.round(m.mv[q]*k),0,w-1))*3;o[i]=a[j];o[i+1]=a[j+1];o[i+2]=a[j+2];}}return {...p,bytes:o};}
  function video(n,A,B,cell,wires){const d=n.p.d||{},N=Math.round(d.passes??0);if(!B||!N)return A.pkt;const p=toRGB(A.pkt,n.id),b=resize(toRGB(B.pkt,n.id),p.width,p.height),osc=wires.find(a=>a.port==='motion'),a0=thin(p,cell),m=motion(a0,thin(b,cell),Math.round(a0.width/18));
   return passes(p,cell,x=>{for(let i=0;i<N;i++)x=warp(x,m,(d.pull??100)/100*(osc?1+osc.at(i/Math.max(1,N-1))*2:1));return x;});}
+
+ // ---------- a clip in the video chip
+ /* everything that has a say in what reaches a part, without the part itself */
+ function above(g,id){const has=new Set(),go=i=>g.edges.filter(e=>e.to===i).forEach(e=>{if(!has.has(e.from)){has.add(e.from);go(e.from);}});go(id);return JSON.stringify([g.nodes.filter(n=>has.has(n.id)).map(n=>[n.id,n.type,n.p,n.dev,Sig.key(g,n.id)]),g.edges.filter(e=>has.has(e.to)||e.to===id).map(e=>[e.from,e.to,e.port,e.conv,e.cut])]);}
+ /* The chip stores a clip as a full picture now and then, and in between only where the blocks came from and what has to be corrected.
+    Corrections are small whole numbers in steps of STEP, and what is hardly there is left out, as in a real video file.
+    A player builds every frame on the one before it. So when a full picture is missing, it goes on with whatever it has: the movement
+    of the new scene pushes the old picture around, until the next full picture arrives */
+ const STEP=6,FIX=Int16Array.from({length:511},(_,i)=>{const d=i-255;return Math.abs(d)<STEP?0:Math.round(d/STEP)*STEP;});
+ function next(acc,prev,cur,m,k,keep){const w=acc.width,h=acc.height,o=new Uint8Array(acc.bytes.length),a=acc.bytes,b=prev.bytes,c=cur.bytes,X=w-1,Y=h-1;
+  for(let y=0,i=0;y<h;y++){const r=Math.floor(y/m.B)*m.nx;for(let x=0;x<w;){const q=(r+Math.floor(x/m.B))*2,vx=m.mv[q],vy=m.mv[q+1],gx=Math.round(vx*k),gy=Math.round(vy*k),e=Math.min(w,(Math.floor(x/m.B)+1)*m.B),ya=Math.max(0,Math.min(Y,y+gy))*w,yb=Math.max(0,Math.min(Y,y+vy))*w;
+   for(;x<e;x++){let u=x+gx,v=x+vx;u=u<0?0:u>X?X:u;v=v<0?0:v>X?X:v;u=(ya+u)*3;v=(yb+v)*3;for(let j=0;j<3;j++,i++){const z=a[u+j]+FIX[c[i]-b[v+j]+255]*keep;o[i]=z<0?0:z>255?255:z;}}}}
+  return {...acc,bytes:o};}
+ /* what a player knows after a frame: remembered for the last one and every twelfth, because the next frame builds on it */
+ const reels=new Map();function store(k,v,old){if(old)reels.delete(old);reels.delete(k);reels.set(k,v);let sum=0;for(const [q,p] of [...reels].reverse()){sum+=p.acc.bytes.length*2;if(sum>limit.bytes/3&&q!==k)reels.delete(q);}}
+ async function film(g,n,A,ctx,seen,depth){
+  const d=n.p.d||{},f=ctx.frame||0,keys=ctx.keys,gone=new Set(n.p.drop||[]),pull=(d.pull??100)/100,keep=(d.residual??100)/100,cell=ctx.cell||1,osc=Sig.attach(g,n,0,ctx.fps||12).find(a=>a.port==='motion');
+  let i=keys.length-1;while(i>0&&keys[i]>f)i--;let hurt=pull!==1||keep!==1||!!osc;while(gone.has(keys[i])){hurt=true;if(!i)break;i--;}
+  const s=keys[i],none=gone.has(s);if(!hurt||s===f&&!none)return A.pkt;
+  const end=pixels(A,n.id),grey=()=>({...end,bytes:new Uint8Array(end.bytes.length).fill(128)});if(s===f)return grey();
+  /* a frame before the chip. One that can't be read any more is as if nothing had moved */
+  const at=async(k,or)=>{if(k===f)return end;try{return pixels(await feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth),n.id);}catch(e){if(e instanceof Bad&&e.kind==='decode'&&or)return or;throw e;}};
+  const id=digest([above(g,n.id),JSON.stringify(n.p),Sig.key(g,n.id),ctx.film,ctx.exp,ctx.width,ctx.height,ctx.unit,keys].join('/'))+'/';
+  let from=s,acc=null,prev=null,rough=false;for(let k=f;k>s;k--){const r=reels.get(id+k);if(r){({acc,prev}=r);from=k;break;}}
+  if(!acc){acc=none?grey():await at(s);prev=none?await at(s,acc):acc;if(ctx.short&&f-s>ctx.short){from=f-ctx.short;prev=await at(from,prev);rough=true;}}
+  for(let k=from+1;k<=f;k++){if(ctx.pause)await ctx.pause();const cur=await at(k,prev);
+   if(!gone.has(k)&&cur!==prev){const a=thin(prev,cell),m=motion(a,thin(cur,cell),Math.max(4,Math.round(a.width/60))),q=pull*(osc?1+osc.at(k/Math.max(1,ctx.frames-1))*2:1),b=prev,sound=acc===prev&&q===1&&keep===1;
+    /* prev is what the chip itself plays back, not the original: that way its rounding never adds up from frame to frame */
+    prev=passes(b,cell,(x,same)=>next(x,same(b),same(cur),m,1,1));acc=sound?prev:passes(acc,cell,(x,same)=>next(x,same(b),same(cur),m,q,keep));}
+   else prev=cur;if(!rough)store(id+k,{acc,prev},(k-1)%12?id+(k-1):null);}
+  return acc;}
 
  /* {ok, rgb: the finished picture, out: the same as it left the last part, perhaps still a file}, or what went wrong */
  async function run(g,ctx){let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}

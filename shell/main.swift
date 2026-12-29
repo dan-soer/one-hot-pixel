@@ -1,6 +1,7 @@
 // The Mac side of databand2001.00: window, menus, dialogs and files.
 // The interface in ui/ is served from the private address databand://app/ and
 // talks to this file through one message handler. Nothing here touches the network.
+import AVFoundation
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit
@@ -14,7 +15,7 @@ final class BenchView: WKWebView {
     var dropped: (([URL]) -> Void)?
     override func performDragOperation(_ i: NSDraggingInfo) -> Bool {
         let l = (i.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        if let dropped, l.contains(where: { $0.pathExtension.lowercased() == "databand" }) { draggingExited(i); dropped(l); return true }
+        if let dropped, l.contains(where: { $0.pathExtension.lowercased() == "databand" || Host.isFilm($0) }) { draggingExited(i); dropped(l); return true }
         return super.performDragOperation(i)
     }
     override func scrollWheel(with e: NSEvent) {
@@ -46,6 +47,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     var opened: [String: FileHandle] = [:] // projects stay open for reading, also when a newer version takes their place
     var projects: [String: (url: URL, mark: Data?)] = [:]      // where Save writes to
     var folders: [String: URL] = [:]       // new folders an export writes into
+    var films: [String: Film] = [:], readers: [(key: String, reader: FilmReader)] = [], movies: [String: Movie] = [:]
     var saving: [String: String] = [:]     // place to write -> project
     let store = Store()
     var live = Set<ObjectIdentifier>()     // requests WebKit has not cancelled
@@ -124,7 +126,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         if page["exporting"] as? Bool == true {
             let a = NSAlert()
             a.messageText = "Stop the export?"
-            a.informativeText = "A folder is still being exported. The pictures already written stay."
+            a.informativeText = "Pictures already written stay. An unfinished clip is not kept."
             a.addButton(withTitle: "Keep Exporting"); a.addButton(withTitle: "Stop and Close")
             if a.runModal() == .alertFirstButtonReturn { return false }
         }
@@ -167,6 +169,28 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
 
     // MARK: files
 
+    static func isFilm(_ u: URL) -> Bool { UTType(filenameExtension: u.pathExtension)?.conforms(to: .movie) == true }
+    /// opens a clip and tells its measures, nil if it can't be read
+    func film(_ id: String, _ done: @escaping (Any?) -> Void) {
+        if let f = films[id] { done(f.info); return }
+        guard let u = readable[id] else { done(NSNull()); return }
+        Task { @MainActor in
+            guard let f = await Film(u) else { done(NSNull()); return }
+            self.films[id] = f
+            if self.opened[id] == nil { self.opened[id] = try? FileHandle(forReadingFrom: u) }
+            done(f.info)
+        }
+    }
+    /// every worker reads on its own, so nobody makes another one jump
+    func reader(_ lane: String, _ id: String, _ w: Int, _ h: Int) -> FilmReader? {
+        guard let f = films[id], w > 0, h > 0, w * h <= 40_000_000 else { return nil }
+        let key = "\(lane)/\(id)/\(w)x\(h)"
+        if let i = readers.firstIndex(where: { $0.key == key }) { let r = readers.remove(at: i); readers.append(r); return r.reader }
+        let r = FilmReader(f, w, h)
+        readers.append((key, r)); if readers.count > 9 { readers.removeFirst() }
+        return r
+    }
+
     /// Folders are replaced by the pictures directly inside them.
     func describe(_ urls: [URL]) -> [[String: Any]] {
         var out: [[String: Any]] = []
@@ -188,6 +212,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                     projects[id] = (f, try? f.bookmarkData())
                 }
                 var e: [String: Any] = ["id": id, "name": f.lastPathComponent, "size": (try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0]
+                if Host.isFilm(f) { e["clip"] = true }
                 if f != u { e["dir"] = u.lastPathComponent }
                 out.append(e)
             }
@@ -210,8 +235,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             p.canChooseFiles = false
             p.canChooseDirectories = true
         } else {
-            p.message = "Open pictures, a folder of pictures, a project or a device"
-            p.allowedContentTypes = [.image] + ["databand", "dbdevice"].compactMap { UTType(filenameExtension: $0) }
+            p.message = "Open pictures, a folder of pictures, a film clip, a project or a device"
+            p.allowedContentTypes = [.image, .movie] + ["databand", "dbdevice"].compactMap { UTType(filenameExtension: $0) }
             p.canChooseDirectories = true
             p.allowsMultipleSelection = true
         }
@@ -342,6 +367,24 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             }
             return
         }
+        // one frame of a clip: /frame/who asks/clip/width/height/number
+        if parts.first == "frame", parts.count == 6 {
+            let r = reader(parts[1], parts[2], Int(parts[3]) ?? 0, Int(parts[4]) ?? 0), f = Int(parts[5]) ?? -1
+            background(task, key) {
+                guard let r, f >= 0, let d = autoreleasepool(invoking: { r.frame(f) }) else { return (404, "text/plain", Data("This frame could not be read.".utf8)) }
+                return (200, "application/octet-stream", d)
+            }
+            return
+        }
+        if parts.first == "movie", parts.count == 2 {
+            let m = movies[parts[1]], body = Host.body(of: req)
+            background(task, key) {
+                guard let m else { return (404, "text/plain", Data()) }
+                do { try autoreleasepool { try m.add(body) }; return (200, "text/plain", Data()) }
+                catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
         if parts.first == "keep", parts.count == 2 {
             let body = Host.body(of: req), store = store
             background(task, key) {
@@ -422,6 +465,29 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         switch what {
         case "open": chooseFiles(q["kind"] as? String ?? "") { reply($0, nil) }
         case "save": chooseTarget(q["name"] as? String ?? "databand", project: q["project"] as? String) { reply($0, nil) }
+        case "film": film(q["id"] as? String ?? "") { reply($0, nil) }
+        case "cuts":
+            guard let f = films[q["id"] as? String ?? ""] else { reply([Int](), nil); return }
+            DispatchQueue.global(qos: .userInitiated).async { let c = f.cuts(); DispatchQueue.main.async { reply(c, nil) } }
+        case "carve":                                  // a clip out of a project, because only a file of its own can be played
+            guard let f = opened[q["id"] as? String ?? ""], let at = q["at"] as? Int, let n = q["size"] as? Int, let name = q["name"] as? String else { reply(NSNull(), nil); return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let u = self.store.clip((name as NSString).pathExtension, n) { Host.read(f, at + $0, $1) }
+                DispatchQueue.main.async {
+                    guard let u else { reply(NSNull(), nil); return }
+                    let id = UUID().uuidString; self.readable[id] = u; reply(id, nil)
+                }
+            }
+        case "saveMovie":
+            let s = q["step"] as? [Int] ?? [1, 25], w = q["w"] as? Int ?? 0, h = q["h"] as? Int ?? 0
+            chooseTarget(q["name"] as? String ?? "databand.mp4") { r in
+                guard let r = r as? [String: String], let id = r["id"], let u = self.writable.removeValue(forKey: id) else { reply(NSNull(), nil); return }
+                do { self.movies[id] = try Movie(u, w, h, CMTime(value: Int64(s[0]), timescale: Int32(s[1])), proRes: q["proRes"] as? Bool == true); reply(r, nil) }
+                catch { reply(nil, error.localizedDescription) }
+            }
+        case "movieDone":
+            guard let m = movies.removeValue(forKey: q["id"] as? String ?? "") else { reply(nil, nil); return }
+            m.finish(q["keep"] as? Bool == true) { reply($0 ?? NSNull(), nil) }
         case "saveFolder": newFolder(q["name"] as? String ?? "databand") { reply($0, nil) }
         case "folderDone":                             // an export that wrote nothing leaves no empty folder
             if let id = q["id"] as? String, let u = folders.removeValue(forKey: id),
@@ -539,6 +605,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         case "undo", "redo": return typing || page[c] as? Bool ?? false
         case "remove", "saveSelection": return !typing && page[c] as? Bool ?? false
         case "exportFolder", "exportFolderRaw": return page["several"] as? Bool ?? false && page["exporting"] as? Bool != true
+        case "exportClip", "exportClipPro": return page["clip"] as? Bool ?? false && page["exporting"] as? Bool != true
+        case "play": return page["clip"] as? Bool ?? false
         case "prev", "next": return page["several"] as? Bool ?? false
         case "big", "about", "home", "tidy", "shutter", "hist", "vector", "wave":     // single keys belong to the text while you type
             i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
@@ -592,6 +660,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
             page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
             page("Export Picture…", "export", "e"), page("Export Raw File…", "exportRaw", "E"),
+            page("Export Clip…", "exportClip", "E", [.command, .option]), page("Export Clip as ProRes…", "exportClipPro"),
             page("Export Folder…", "exportFolder", "e", [.command, .option]), page("Export Folder as Raw Files…", "exportFolderRaw"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
@@ -602,7 +671,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
             page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),
             page("Histogram", "hist", "g", []), page("Vectorscope", "vector", "v", []), page("Audio Wave", "wave", "a", []), .separator(),
-            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), .separator(),
+            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), page("Play or Pause", "play"), .separator(),
             page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])

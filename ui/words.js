@@ -1,7 +1,7 @@
 /* explanations taken over from the app */
 const WORDS=(function(){
  const PART={in:'The picture becomes a long row of bytes: red, green and blue for every pixel, 0 to 255.',out:'Reads the bytes back as a picture.',
-  sensor:'Damage here replaces values: a dead spot writes 0, a stuck one 255, a scratch repeats one value up its column.',clock:'No value changes. Pixels are read from another place in their row.',adc:'Every value is measured anew, so all of them can change.',
+  sensor:'Damage here replaces values: a dead spot writes 0, a stuck one 255, a scratch takes charge away. Heat adds nothing, it only carries values down their column.',clock:'No value changes. Pixels are read from another place in their row.',adc:'Every value is measured anew, so all of them can change.',
   bus:'Single bits of every value are switched off, flipped or copied.',board:'Single bits are taken from an earlier pixel, the rest of the value stays.',buffer:'Whole blocks of values are missing. What was there before stays.',processor:'Colours are mixed anew. A changed rounding table also packs the picture as a JPEG and opens it again.',
   video:'Blocks of the picture move, following the movement of another one.',flash:'Bytes of the finished file change, not pixels. Everything after a damaged byte can be read wrongly.',controller:'Blocks of 512 file bytes change places or lose bits.',fat:'File bytes stay as they are, but are read in another order, or not to the end.',
   osc:'Carries no picture. It changes a setting while the picture passes by.',amp:'Changes a signal, never the picture itself.',modulator:'Makes one signal out of two.',

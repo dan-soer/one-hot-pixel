@@ -66,9 +66,11 @@ const Faults=(function(){
   else if(N)for(let i=0;i<n;i++){const v=o[i]+N[i];o[i]=v<0?0:v>255?255:v;}
   return {...p,bytes:o};}
  /* eight lines. lag: how many values later a line arrives. step: how far apart two values of one colour lie */
- function bus(p,q){const opens=q.opens||[],shorts=q.shorts||[],seed=q.seed|0,a=p.bytes,n=a.length,late=[];
+ function bus(p,q){const opens=q.opens||[],shorts=q.shorts||[],seed=q.seed|0,n=p.bytes.length,late=[],from=q.from&&q.from.some((v,b)=>v!==b)?q.from:null;let a=p.bytes;
   for(let b=0;b<8;b++){const d=(q.lag||[])[b]||0,t=tap(q,'lag'+b,n);if(d||t)late.push([1<<b,d,t]);}
-  if(!opens.some(Boolean)&&!shorts.length&&!(q.wires||[]).length&&!late.length)return p;
+  if(!opens.some(Boolean)&&!shorts.length&&!(q.wires||[]).length&&!late.length&&!from)return p;
+  /* lines that were plugged in elsewhere: each bit goes out with the worth of the place it arrives at */
+  if(from){const T=Uint8Array.from({length:256},(_,v)=>from.reduce((s,k,b)=>s|(v>>k&1)<<b,0));a=a.map(v=>T[v]);}
   const o=new Uint8Array(a),step=q.step||3;
   for(const [m,d,t] of late)for(let i=0;i<n;i++){const j=i-(t?Math.max(0,Math.round(d+t[i]*q.swing)):d)*step;o[i]=o[i]&~m|(j>=0?a[j]&m:0);}
   let mask=255;opens.forEach((v,b)=>{if(v)mask&=~(1<<b);});if(mask<255)for(let i=0;i<n;i++)o[i]&=mask;

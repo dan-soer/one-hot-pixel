@@ -18,18 +18,23 @@ const Check=(function(){
  /* media: turns what stands for a picture in the file into the id it has here, or null */
  function settings(type,p,media){const P=PARTS[type],R={seed,b:v=>media(v),z:steps,live:steps,d:v=>obj(v)?pick(v,dials(type)):null,
    marks:marks(type),wires:v=>obj(v)&&Array.isArray(v.routes)&&Array.isArray(v.cut)?{routes:[0,1,2,3].map(i=>int(v.routes[i],0,9)??[0,1,2,4][i]),cut:[0,1,2,3].map(i=>int(v.cut[i],0,2)??0)}:null,
-   lines:v=>obj(v)?{cut:some(v.cut,lines,64),short:some(v.short,q=>Array.isArray(q)&&lines(q[0])!==null&&lines(q[1])!==null?[lines(q[0]),lines(q[1])]:null,64)}:null,
-   loose:v=>some(v,lines,64),drop:v=>some(v,q=>int(q,0,9999),9999),
+   lines:v=>obj(v)?{cut:some(v.cut,lines,64),short:some(v.short,q=>Array.isArray(q)&&lines(q[0])!==null&&lines(q[1])!==null?[lines(q[0]),lines(q[1])]:null,64),...(Array.isArray(v.from)&&v.from.length===8&&v.from.every(q=>lines(q)!==null)?{from:v.from.map(lines)}:{})}:null,
+   loose:v=>some(v,lines,64),drop:v=>some(v,q=>int(q,0,1e7),9999),
    links:v=>some(v,l=>obj(l)&&/^(link|jump|cross|end|loop)$/.test(l.k)&&num(l.x,0,.9999)!==null&&(l.k==='end'||num(l.to,0,.9999)!==null)?pick(l,{k:q=>q,x:q=>num(q,0,.9999),to:q=>num(q,0,.9999)}):null,2000),
    patches:v=>some(v,l=>obj(l)&&num(l.x,0,.99999)!==null&&int(l.v,0,255)!==null?pick(l,{x:q=>num(q,0,.99999),v:q=>int(q,0,255),n:q=>int(q,1,1e6)}):null,2000),
    quant:v=>list(v,64).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
-  if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;R.mode=v=>/^(image|raw|gray)$/.test(v)?v:null;}
+  if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;}
+  if(type==='sensor'){R.res=v=>int(v,8,30000);R.fps=v=>int(v,1,60);}
+  if(P.g==='fx'||type==='waveform')R.order=v=>v==='planar'?v:null;
   if(P.opts)R[P.opts[0]]=v=>P.opts[1].includes(v)?v:null;
   const r=pick(p,R);if(P.dials){r.d=r.d||{};P.dials.forEach(k=>{if(r.d[k[0]]===undefined)r.d[k[0]]=k[4];});}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
  const by=v=>text(v,28),note=v=>text(v,240),name=v=>text(v,40)||'Device',socks=v=>some(v,s=>Array.isArray(s)&&/^[a-z]\d{1,9}$/.test(s[0])&&/^[\w.]{1,40}$/.test(s[1])?[s[0],s[1]]:null,400);
  const based=v=>some(v,q=>obj(q)?{name:name(q.name),by:by(q.by)}:null,20);
+ /* the input modulator existed for a day; its cable is joined again where it sat */
+ const retired=o=>{const old=o.nodes.filter(n=>obj(n)&&n.type==='input').map(n=>n.id);if(!old.length)return o;let edges=o.edges.filter(obj).map(e=>({...e}));for(const i of old){const a=edges.find(e=>e.to===i);edges=edges.filter(e=>e!==a&&(a||e.from!==i));edges.forEach(e=>{if(e.from===i)e.from=a.from;});}
+  return {...o,nodes:o.nodes.filter(n=>!obj(n)||n.type!=='input'),edges,patch:list(o.patch,4000).filter(c=>obj(c)&&!old.includes(c.to))};};
  /* parts and cables, on the bench or inside a device */
- function parts(o,media,depth,count){if(depth>8)bad('too deep');if(!Array.isArray(o.nodes)||!Array.isArray(o.edges)||!o.nodes.length)bad();
+ function parts(o,media,depth,count){if(depth>8)bad('too deep');if(!Array.isArray(o.nodes)||!Array.isArray(o.edges)||!o.nodes.length)bad();o=retired(o);
   const has=new Map(),nodes=list(o.nodes,1000).map(n=>{if(!obj(n)||typeof n.type!=='string'||!Object.prototype.hasOwnProperty.call(PARTS,n.type)||!obj(n.p)||++count.n>4000)bad();const r=pick(n,{id,type:v=>v,x:v=>num(v,-1e5,1e5),y:v=>num(v,-1e5,1e5),p:v=>settings(n.type,v,media),dev:v=>n.type==='device'?device(v,media,depth+1,count):null});if(!r.id||has.has(r.id)||r.type==='device'&&!r.dev)bad();r.x=r.x??0;r.y=r.y??0;has.set(r.id,r);return r;});
   if(nodes.filter(n=>n.type==='in').length!==1||nodes.filter(n=>n.type==='out').length!==1)bad();
   const used=new Set(),taken=new Set(),once=v=>{v=id(v);if(used.has(v))bad();used.add(v);return v;},isI=n=>Sig.isI(n);
@@ -37,7 +42,7 @@ const Check=(function(){
   const patch=some(o.patch,c=>{if(!obj(c))return null;const a=has.get(c.from),b=has.get(c.to);if(!a||!b||!isI(a)||typeof c.port!=='string'||!/^([a-z]\d{1,9}\.){0,8}[A-Za-z]\w{0,20}$/.test(c.port))return null;if(b.type!=='device'&&!(isI(b)?Sig.TYPES[b.type]:PARTS[b.type].sockets||[]).includes(c.port))return null;return pick(c,{id:once,from:v=>v,to:v=>v,port:v=>v});},4000);
   return {nodes,edges,patch,has};}
  function device(d,media=()=>null,depth=0,count={n:0}){if(!obj(d))bad();const q=parts(d,media,depth,count);
-  return pick(plus(d,{look:'',name:''}),{name,by,note,look:v=>Frank.from(v,text(d.name,40)),nodes:()=>q.nodes,edges:()=>q.edges,patch:()=>q.patch,socks,based});}
+  return pick(plus(d,{look:'',name:''}),{name,by,note,look:v=>Frank.from(v,text(d.name,40)),nodes:()=>q.nodes,edges:()=>q.edges,patch:()=>q.patch,socks:v=>socks(v).filter(s=>q.has.has(s[0])),based});}
  /* one state of the bench */
  function state(s,media){if(!obj(s))bad();const q=parts(s,media,0,{n:0});
   return pick(plus(s,{file:null,exp:1,patch:[]}),{file:v=>media(v)??undefined,exp:v=>int(v,0,1e9)??1,nodes:()=>q.nodes,edges:()=>q.edges,patch:()=>q.patch,

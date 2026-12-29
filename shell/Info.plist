@@ -23,7 +23,7 @@
 <key>CFBundleTypeName</key><string>Picture</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>
 <key>LSHandlerRank</key><string>None</string>
-<key>LSItemContentTypes</key><array><string>public.image</string><string>public.folder</string></array>
+<key>LSItemContentTypes</key><array><string>public.image</string><string>public.movie</string><string>public.folder</string></array>
 </dict><dict>
 <key>CFBundleTypeName</key><string>databand Device</string>
 <key>CFBundleTypeRole</key><string>Editor</string>

@@ -30,7 +30,7 @@ const WHERE={
  device:'It is a camera of its own. You can put a camera into a camera.'};
 const HOVER={
  in:'This is the picture you send through the camera. Open one, or drop one onto the window.',out:'This is where the picture leaves the camera. The view on the right shows it.',
- sensor:'It turns light into charge, one tiny well per pixel. Cut it or heat it, and the wells stop working or never stop glowing.',
+ sensor:'It turns light into charge, one tiny well per pixel. Cut it or heat it, and the wells stop working or no longer hold their charge.',
  clock:'It beats the time at which pixels are read. When it stumbles, pixels land in the wrong place.',
  adc:'It measures the charge of each pixel and turns it into a number from 0 to 255.',
  bus:'Eight lines carry every number, one bit each. Cut one, and that bit is missing in the whole picture.',

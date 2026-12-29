@@ -12,7 +12,7 @@ const Project=(function(){
   const state=j=>{const s=JSON.parse(j);s.file=use(s.file);return walk(s,use);};
   const now=state(q.now),variants=q.variants.map(v=>({id:v.id,parent:v.parent,name:v.name,s:state(v.j)}));
   return {items,json:{format:'databand project',version:VERSION,now,variants,cur:q.cur}};}
- const record=e=>({name:e.name,...(e.gen?{gen:1}:{}),...(e.inFolder?{folder:1}:{})});
+ const record=e=>({name:e.name,...(e.gen?{gen:1}:{}),...(e.inFolder?{folder:1}:{}),...(e.clip?{clip:1,cuts:e.cuts}:{})});
 
  /* ---------- saving */
  const post=async(url,b)=>{const r=await fetch(url,{method:'POST',body:b});if(!r.ok)throw Error(await r.text()||'The file could not be written.');};
@@ -23,6 +23,7 @@ const Project=(function(){
    for(const e of q.items)if(!e.gen){e.size=e.size||await e.get().then(f=>f.size,()=>0);all+=e.size;}
    const whole=all<=FOLDER;let pos=8;await post('/piece/'+t.id,enc.encode(MAGIC));q.json.media=[];
    for(const e of q.items){const r=record(e);q.json.media.push(r);if(e.gen)continue;if(!whole&&!e.used){r.left=1;continue;}
+    if(e.clip){/* a clip can be larger than the memory, so it goes over in pieces */try{const id=await e.link();if(!id)throw 0;r.at=pos;r.size=e.size;for(let o=0;o<e.size;o+=16e6)await post('/piece/'+t.id,await Mac.slice(id,o,Math.min(16e6,e.size-o)));pos+=e.size;}catch(x){if(x&&x.message&&pos===r.at)throw x;delete r.at;delete r.size;r.left=1;lost.push(e.name);}continue;}
     let b;try{b=await (await e.get()).arrayBuffer();}catch(x){r.left=1;lost.push(e.name);continue;}
     r.at=pos;r.size=b.byteLength;pos+=b.byteLength;if(b.byteLength)await post('/piece/'+t.id,b);}
    const j=enc.encode(JSON.stringify(q.json)),end=new Uint8Array(j.length+16),v=new DataView(end.buffer);end.set(j);v.setUint32(j.length,VERSION,true);v.setUint32(j.length+4,j.length,true);end.set(enc.encode(MAGIC),j.length+8);
@@ -36,13 +37,13 @@ const Project=(function(){
  /* ---------- opening */
  const PROBLEM={newer:'This project was made with a newer version of databand.'};
  /* read(from, length) gives bytes */
- async function unpack(size,read){if(size<24)throw Error();const head=new TextDecoder().decode(await read(0,8)),t=await read(size-16,16),v=new DataView(t),n=v.getUint32(4,true);
+ async function unpack(size,read,src){if(size<24)throw Error();const head=new TextDecoder().decode(await read(0,8)),t=await read(size-16,16),v=new DataView(t),n=v.getUint32(4,true);
   if(head!==MAGIC||new TextDecoder().decode(new Uint8Array(t,8))!==MAGIC||n>200e6||n>size-24)throw Error();if(v.getUint32(0,true)>VERSION)throw Error('newer');
   const q=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await read(size-16-n,n)));
-  return build(q,r=>Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.size)&&r.at>=8&&r.size>0&&r.at+r.size<=size-16-n?{size:r.size,get:async()=>new File([await read(r.at,r.size)],r.name)}:null);}
+  return build(q,r=>Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.size)&&r.at>=8&&r.size>0&&r.at+r.size<=size-16-n?{size:r.size,link:async()=>src&&await Mac.send({do:'carve',id:src,at:r.at,size:r.size,name:r.name}),get:async()=>new File([await read(r.at,r.size)],r.name)}:null);}
  /* checks everything, then makes the pictures and the states of it. find: where the bytes of a picture are */
  function build(q,find){if(!q||q.format!=='databand project')throw Error();if(q.version>VERSION)throw Error('newer');if(!Array.isArray(q.media)||q.media.length>20000||!Array.isArray(q.variants)||!q.variants.length||q.variants.length>20000)throw Error();
-  const entries=q.media.map(r=>{if(!r||typeof r!=='object')return null;const name=Check.text(r.name,200).replace(/[/\0]/g,'-')||'picture';if(r.gen)return app.demo.find(m=>m.name===name)||null;const f=r.left?null:find({...r,name});return f&&Folder.make({name,...f});});
+  const entries=q.media.map(r=>{if(!r||typeof r!=='object')return null;const name=Check.text(r.name,200).replace(/[/\0]/g,'-')||'picture';if(r.gen)return app.own.find(m=>m.name===name)||null;const f=r.left?null:find({...r,name});return f&&Folder.make({name,...f,clip:!!r.clip,cuts:Array.isArray(r.cuts)?r.cuts.slice(0,5000).map(c=>Check.int(c,1,1e7)).filter(c=>c!==null):undefined});});
   const media=i=>Number.isInteger(i)&&entries[i]?entries[i].id:null,seen=new Set();
   const variants=q.variants.map(v=>{const id=v&&Check.int(v.id,1,1e9);if(!id||id!==v.id||seen.has(id))throw Error();const parent=v.parent===null||v.parent===undefined?null:seen.has(v.parent)?v.parent:null;seen.add(id);return {id,parent,name:Check.text(v.name,60)||'Bench',s:Check.state(v.s,media)};});
   return {now:Check.state(q.now,media),variants,cur:seen.has(q.cur)?q.cur:variants[0].id,list:entries.filter((e,i)=>e&&q.media[i].folder),all:entries.filter(Boolean)};}
@@ -50,7 +51,7 @@ const Project=(function(){
  async function show(d,from){const tries=[d.now.file,...d.list.map(e=>e.id),app.demo[0].id].filter(Boolean);let id=null;for(const k of tries)try{if(await Folder.need(k)){id=k;break;}}catch(e){}
   const gone=id!==d.now.file;d.now.file=id;if(!d.list.length)d.list=d.all.length?d.all:app.demo;app.put(d);doc=from;saved=app.sig();kept=null;copied.clear();app.changed();return !gone;}
  async function open(f){if(busy)return false;busy=true;let d;
-  try{const b=f.src?null:await f.get(),size=f.src?f.size:b.size;d=await unpack(size,f.src?(a,n)=>Mac.slice(f.src,a,n):(a,n)=>b.slice(a,a+n).arrayBuffer());}
+  try{const b=f.src?null:await f.get(),size=f.src?f.size:b.size;d=await unpack(size,f.src?(a,n)=>Mac.slice(f.src,a,n):(a,n)=>b.slice(a,a+n).arrayBuffer(),f.src);}
   catch(e){app.say(PROBLEM[e.message]||'“'+f.name+'” is not a project, or it is damaged.');return false;}finally{busy=false;}
   if(!await safe())return false;await forget();if(!await show(d,f.src?{id:f.src,name:f.name}:null))app.say('The picture of this project could not be read.');return true;}
  async function fresh(){if(busy||!await safe())return;await forget();await show(app.start(),null);}
@@ -63,8 +64,8 @@ const Project=(function(){
  const forget=()=>{clearTimeout(timer);timer=0;kept=null;return chain=chain.then(()=>Mac.send({do:'forget'}),()=>{});};
  /* called whenever something may have changed. Writes at most every second and a half */
  function touch(){if(!app)return;if(!edited()){if(kept!==null||timer)forget();return;}if(!timer&&app.sig()!==kept)timer=setTimeout(()=>{timer=0;chain=chain.then(keep).catch(()=>{});},1500);}
- async function keep(){if(!edited())return;const mark=app.sig(),q=collect(),write=()=>{const paths={};q.json.media=q.items.map(e=>{if(!e.gen&&!copied.has(e.id)&&e.src)paths[e.id]=e.src;return {...record(e),key:e.id};});return Mac.send({do:'keep',json:JSON.stringify(q.json),paths,doc:doc&&doc.id});};
-  const copy=async e=>{if(e.gen||copied.has(e.id))return false;try{await post('/keep/'+e.id,await (await e.get()).arrayBuffer());copied.add(e.id);return true;}catch(x){return false;}};
+ async function keep(){if(!edited())return;const mark=app.sig(),q=collect();for(const e of q.items)if(e.clip&&!e.src&&e.used)e.src=await e.link();const write=()=>{const paths={};q.json.media=q.items.map(e=>{if(!e.gen&&!copied.has(e.id)&&e.src)paths[e.id]=e.src;return {...record(e),key:e.id};});return Mac.send({do:'keep',json:JSON.stringify(q.json),paths,doc:doc&&doc.id});};
+  const copy=async e=>{if(e.gen||e.clip||copied.has(e.id))return false;try{await post('/keep/'+e.id,await (await e.get()).arrayBuffer());copied.add(e.id);return true;}catch(x){return false;}};
   for(const e of q.items)if(e.used)await copy(e);if(await write())kept=mark;
   /* pictures without a place on this Mac are copied too, so the folder is complete. That may take a moment */
   let more=false;for(const e of q.items)if(!e.used&&!e.src){if(edited())more=await copy(e)||more;}if(more&&edited())await write();}
