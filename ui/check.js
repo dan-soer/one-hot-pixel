@@ -23,7 +23,7 @@ const Check=(function(){
    links:v=>some(v,l=>obj(l)&&/^(link|jump|cross|end|loop)$/.test(l.k)&&num(l.x,0,.9999)!==null&&(l.k==='end'||num(l.to,0,.9999)!==null)?pick(l,{k:q=>q,x:q=>num(q,0,.9999),to:q=>num(q,0,.9999)}):null,2000),
    patches:v=>some(v,l=>obj(l)&&num(l.x,0,.99999)!==null&&int(l.v,0,255)!==null?pick(l,{x:q=>num(q,0,.99999),v:q=>int(q,0,255),n:q=>int(q,1,1e6)}):null,2000),
    quant:v=>list(v,64).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
-  if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;R.mode=v=>/^(image|raw|gray)$/.test(v)?v:null;}
+  if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;}
   if(type==='sensor'){R.res=v=>int(v,8,30000);R.fps=v=>int(v,1,60);}
   if(P.g==='fx'||type==='waveform')R.order=v=>v==='planar'?v:null;
   if(P.opts)R[P.opts[0]]=v=>P.opts[1].includes(v)?v:null;

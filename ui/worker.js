@@ -10,9 +10,8 @@ class Stopped extends Error{get stopped(){return true;}}
 const gap=new MessageChannel(),turns=[];gap.port1.onmessage=()=>turns.shift()();
 const breathe=()=>new Promise(r=>{turns.push(r);gap.port2.postMessage(0);});
 /* j.size: 'exact' for the sensor size, or a number: a preview, 1 is one pass of the sensor */
-function ctx(j,stages){const s=j.s,m=media.get(s.file),I=s.nodes.find(n=>n.type==='in'),P=Bytes.plan(m.W0,m.H0,I.p.mp??3),exact=j.size==='exact',unit=exact?1:j.size,w=exact?P.w:Math.max(8,Math.round(P.w/P.cell*unit)),h=exact?P.h:Math.max(8,Math.round(P.h/P.cell*unit)),mode=I.p.mode||'image';
- const F=m.frames||1,now=Math.min(F-1,s.frame||0),source=async(_,f=now)=>{const key=m.id+mode+w+'x'+h+(f?'f'+f:'');if(mode==='image')return {key,pkt:await m.at(w,h,f)};
-  const raw=F>1?Jpeg.encode(await m.at(m.w,m.h,f)):m.raw||(m.raw=m.file?new Uint8Array(await m.file.arrayBuffer()):Jpeg.encode(await m.at(m.w,m.h))),g=mode==='gray',p=Bytes.raster(raw,Math.max(8,Math.round(Math.sqrt(raw.length/(g?1:3)*w/h))),g);return {key,pkt:Bytes.resize(p,w,h)};};
+function ctx(j,stages){const s=j.s,m=media.get(s.file),I=s.nodes.find(n=>n.type==='in'),P=Bytes.plan(m.W0,m.H0,I.p.mp??3),exact=j.size==='exact',unit=exact?1:j.size,w=exact?P.w:Math.max(8,Math.round(P.w/P.cell*unit)),h=exact?P.h:Math.max(8,Math.round(P.h/P.cell*unit));
+ const F=m.frames||1,now=Math.min(F-1,s.frame||0),source=async(_,f=now)=>({key:m.id+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)});
  return {exp:s.exp,fps:m.fps||12,frame:now,frames:F,film:m.id,keys:F>1?Scene.reel(F,s.cuts).keys:[0],short:exact||j.play?0:16,width:w,height:h,cell:exact?P.cell:1,unit,stages,media:id=>media.get(id),source,pause:async()=>{await breathe();if(stopped.has(j.id))throw new Stopped();}};}
 /* how far each pixel was moved. One value per cell of a large picture: the pixel that was hit hardest */
 function damage(A,B,c){if(A.width!==B.width||A.height!==B.height)A=Bytes.resize(A,B.width,B.height);const w=Math.floor(B.width/c),h=Math.floor(B.height/c),a=A.bytes,b=B.bytes,d=new Uint16Array(w*h),o=new Uint8Array(w*h*3),row=B.width*3;let any=0;

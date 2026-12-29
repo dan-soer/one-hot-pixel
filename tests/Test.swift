@@ -48,6 +48,7 @@ enum Test {
             e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
             e.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(q["phase"] as? Int ?? 0))     // 1 began, 2 moved, 4 ended
             e.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(q["glide"] as? Int ?? 0))   // 1 began, 2 goes on, 3 ended
+            if q["natural"] as? Bool == true { e.setIntegerValueField(CGEventField(rawValue: 137)!, value: 1) }          // the Mac's natural scrolling
             // an event made this way belongs to no window, so its place on the screen is taken as the place in the window
             e.location = CGPoint(x: at().x, y: NSScreen.screens[0].frame.height - at().y)
             if let n = NSEvent(cgEvent: e) { h.web.scrollWheel(with: n) }

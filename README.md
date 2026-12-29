@@ -37,7 +37,7 @@ Inside the app the file of a large picture is stored in tiles, so damage looks t
 
 MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. `Export Clip` writes H.264 (MP4), `Export Clip as ProRes` a MOV, both at sensor size. A frame that can no longer be read repeats the one before.
 
-The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. All damage on it happens at that resolution; the finished picture keeps its size. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
+The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. Fingers up is more, whichever way the Mac scrolls. All damage on it happens at that resolution; the finished picture keeps its size. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
 
 ## Large pictures
 

@@ -11,7 +11,7 @@ const Bytes=(function(){
  /* any bytes, taken for pixels */
  /* the other way: all red values first, then all green, then all blue */
  function planes(p){const n=p.width*p.height,a=p.bytes,o=new Uint8Array(n*3);for(let i=0,j=0;i<n;i++,j+=3){o[i]=a[j];o[n+i]=a[j+1];o[2*n+i]=a[j+2];}return {...p,bytes:o};}
- function raster(bytes,width,grey){const n0=Math.ceil(bytes.length/(grey?1:3)),h=Math.max(1,Math.ceil(n0/width)),o=new Uint8Array(width*h*3);if(grey)for(let i=0,k=0;i<bytes.length;i++,k+=3)o[k]=o[k+1]=o[k+2]=bytes[i];else o.set(bytes);return {kind:'rgb',bytes:o,width,height:h,order:'interleaved'};}
+ function raster(bytes,width){const h=Math.max(1,Math.ceil(Math.ceil(bytes.length/3)/width)),o=new Uint8Array(width*h*3);o.set(bytes);return {kind:'rgb',bytes:o,width,height:h,order:'interleaved'};}
  function resize(p,w,h){if(w===p.width&&h===p.height)return p;const a=p.bytes,o=new Uint8Array(w*h*3),X=new Int32Array(w);for(let x=0;x<w;x++)X[x]=Math.min(p.width-1,Math.floor((x+.5)*p.width/w))*3;
   for(let y=0,j=0;y<h;y++){const r=Math.min(p.height-1,Math.floor((y+.5)*p.height/h))*p.width*3;for(let x=0;x<w;x++,j+=3){const i=r+X[x];o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}}return {...p,bytes:o,width:w,height:h};}
  /* ---------- large pictures
