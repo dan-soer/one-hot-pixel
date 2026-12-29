@@ -25,7 +25,7 @@ jobs:
         run: ./build.sh
       - name: Drive the window
         env:
-          JOBS: 3
+          JOBS: 1 # one window at a time: several at once make this small Mac miss clicks and frames
         run: ./tests/run.sh
       - name: Keep pictures and logs of a failed run
         if: failure()
