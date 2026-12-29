@@ -1,0 +1,34 @@
+// Projects and devices, first start: work, save, save again, and then the app dies in the middle of something.
+await idle();
+const said=async re=>{for(let i=0;i<150&&!re.test($('toast').textContent);i++)await wait(40);return re.test($('toast').textContent);},full=async()=>{await wait(60);await idle();for(let i=0;i<400&&!result.exact;i++)await wait(20);},pix=()=>sum(result.rgb.bytes),there=name=>Mac.send({do:'exists',name}),edited=()=>Project.edited(),kept=async()=>{for(let i=0;i<200&&!Project.safe;i++)await wait(40);await wait(100);return Project.safe;};
+const same=(a,b)=>{const o=v=>Array.isArray(v)?v.map(o):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,o(v[k])])):v;return JSON.stringify(o(a))===JSON.stringify(o(b));};
+ok(!edited(),'a fresh camera has nothing to save');
+/* every setting a part can have passes the check unchanged */
+const SET=[['in',{mp:12,mode:'raw'}],['sensor',{marks:[{k:'scratch',pts:[[.2,.3],[.5,1.1]],seed:4294967295},{k:'leak',hot:.5,pts:[[.1,.2]],seed:1}],live:{clock:1,residue:0},wires:{routes:[1,0,2,4],cut:[0,1,2,0]}}],['clock',{z:{crystal:5},live:{stability:2}}],['bus',{lines:{cut:[6],short:[[1,5]]},loose:[3]}],['buffer',{b:'m2',z:{residual:3}}],['processor',{matrix:[50,null,-200],quant:[null,255,1]}],['flash',{marks:[{k:'bad',x:.01,seed:3},{k:'wear',x:.5,seed:4},{k:'erase',x:.9,seed:4}],live:{power:3}}],['fat',{links:[{k:'jump',x:.4,to:.1},{k:'cross',x:.2,to:0}]}],['hex',{patches:[{x:.3,v:200,n:1}]}],['video',{b:'m1'}],...Object.keys(PARTS).filter(k=>!/^(in|out|device)$/.test(k)).map(t=>[t,{}])];
+{const bad=[];for(const [t,p] of SET){const a=newNode('in'),b=newNode('out'),n=t==='in'?a:newNode(t);Object.assign(n.p,p);const osc=newNode('osc'),sk=(PARTS[t].sockets||[])[0],s={file:'m1',exp:3,nodes:t==='in'?[a,b]:[a,n,b,osc],edges:t==='in'||Sig.isI(n)?[{id:'e900',from:a.id,to:b.id,port:0}]:[{id:'e900',from:a.id,to:n.id,port:0},{id:'e901',from:n.id,to:b.id,port:0}],patch:sk?[{id:'c1',from:osc.id,to:n.id,port:sk}]:[]};let q;try{q=Check.state(clone(s),v=>v);}catch(e){}if(!same(q,s))bad.push(t+JSON.stringify(p));}ok(!bad.length,'what the app writes passes its own check unchanged, '+SET.length+' settings',bad.join(' '));}
+/* and what it did not write does no harm: values are thrown about in a full camera */
+{const base=JSON.parse(DB.J);let k=1;const R=()=>Bytes.hash(k++),V=[null,-1,1e99,NaN,'','x"><img src=x onerror=alert(1)>','__proto__',[],{},[[[]]],{k:'scratch'},true,'n1',99999,.5],P=[];const paths=(o,p=[])=>{if(o&&typeof o==='object')for(const q of Object.keys(o)){P.push([...p,q]);paths(o[q],[...p,q]);}};for(const [t,p] of SET.slice(1,10)){const n=newNode(t);Object.assign(n.p,clone(p));const e=base.edges.find(e=>e.to===base.nodes.find(q=>q.type==='out').id);base.nodes.push(n);base.edges.push({id:'e'+(5000+k++),from:n.id,to:e.to,port:0});e.to=n.id;}paths(base);
+ let through1=0,refused=0,wrong=[];const small={W:90,H:60};for(let i=0;i<260;i++){const s=clone(base);for(let j=0;j<1+i%3;j++){const p=P[Math.floor(R()*P.length)];let o=s;for(const q of p.slice(0,-1))o=o&&o[q];if(o&&typeof o==='object')R()<.2?delete o[p[p.length-1]]:o[p[p.length-1]]=clone(V[Math.floor(R()*V.length)]);}let q;try{q=Check.state(s,v=>typeof v==='string'&&/^m[1-5]$/.test(v)?v:null);}catch(e){refused++;continue;}through1++;if(/[<>"]img|onerror|__proto__/.test(JSON.stringify(q)))wrong.push('text '+i);
+  const r=await Engine.run(q,{exp:1,width:90,height:60,source:async()=>({key:'fz',pkt:synth}),media:()=>null});if(!r.ok&&r.kind==='error')wrong.push(i+' '+r.msg);const old=S;S=q;try{q.nodes.forEach(n=>{nearSVG(n);Art.inner&&Art.inner(n.type,n);damage(n);});}catch(e){wrong.push(i+' draws '+e.message);}S=old;}
+ ok(through1>40&&refused>20&&!wrong.length,'260 spoiled cameras are refused or cleaned, '+through1+' cleaned',wrong.slice(0,6).join(' | ')+' '+refused);}
+/* work with own pictures: variants, a picture B, a device */
+await fromMac('open',{});await idle();await wait(300);await full();ok(!edited(),'looking at a picture is no work yet');
+{const b=DB.addPart({type:'buffer'});await idle();b.p.b=Folder.list[2].id;b.p.z={residual:3,overflow:2};DB.done();await full();}
+DB.openPart(at('adc').id);await idle();at('adc').p.z={gain:2,codes:1};at('adc').p.live={noise:1};DB.done();await idle();DB.leave();await full();
+ok(edited()&&await kept(),'work in progress is kept at once');
+at('clock').p.d.frequency=133;DB.done();await full();const p1=pix(),j1=DB.J,v1=n();
+fromMac('save',{});ok(await said(/^Saved b 2\.databand\./),'Save writes a project named after the picture',$('toast').textContent);ok(await there('b 2.databand')&&!edited()&&Project.title()==='b 2','it is there and nothing is left to save');ok(DB.J===j1&&n()===v1,'saving changes nothing on the bench');
+await wait(300);ok(Project.kept===null,'the safety copy is gone');
+/* flipping belongs to a saved project; saving again asks nothing and follows the file when it is renamed */
+$('toast').textContent='';await Mac.send({do:'move',name:'b 2.databand',to:'Night.databand'});await key('\uF701',{code:125,alt:true});await full();ok(edited(),'another picture in the camera is a change');await key('s',{cmd:true,code:1});ok(await said(/^Saved Night\.databand/)&&!await there('b 2.databand')&&!edited(),'⌘S again: no question, and a renamed file is found',$('toast').textContent);
+const p2=pix(),j2=DB.J;
+/* new, and back */
+fromMac('new',{});await wait(400);await full();ok(S.file===Folder.list[0].id&&Folder.list.length===5&&n()===1&&!edited()&&!DB.undoN&&!Project.title()&&result.ok,'New Project gives the camera from the start',[Folder.list.length,n(),DB.undoN].join());
+at('clock').p.d.frequency=70;DB.done();await idle();const q0=DB.J;await Mac.send({do:'answer',text:'cancel'});fromMac('new',{});await wait(200);ok(DB.J===q0&&await Project.mayClose()===false,'Cancel keeps everything where it is, also when closing');
+await Mac.send({do:'answer',text:'drop'});await kept();ok(await Project.mayClose()===true&&Project.kept===null,'Don’t Save lets go');
+/* more work, and then the app stops without a word */
+await fromMac('open',{});await wait(400);await full();at('sensor').p.wires={routes:[1,0,2,4],cut:[0,0,1,0]};DB.done();await idle();DB.openPart(at('flash').id);await idle();at('flash').p.marks=[{k:'bad',x:.51,seed:12}];DB.done();await full();ok(await kept(),'kept again');
+{const s=DB.sensorSize();await say('CRASH '+JSON.stringify({p1,p2,p3:pix(),j2:sum(new TextEncoder().encode(j2.replace(/"file":"\w+"|"b":"\w+"/g,''))),j3:sum(new TextEncoder().encode(DB.J.replace(/"file":"\w+"|"b":"\w+"/g,''))),n:n(),v1,list:Folder.list.length}));}
+/* a device on the shelf */
+fromMac('saveDevice',{});await wait(150);$('fkIn').value='Fog/Mist';$('fkBy').value='Mira';$('fkOk').click();await wait(400);ok(await there('support/Devices/Fog-Mist.dbdevice')&&!/"b":/.test(DB.deviceText(DB.devs[0].dev)),'a device is kept as a file, without pictures');
+await done();await Mac.send({do:'crash'});

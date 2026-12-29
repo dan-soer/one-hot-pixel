@@ -10,6 +10,13 @@ let appName = "databand2001.00"
 final class BenchView: WKWebView {
     /// After the fingers lift, a scroll glides on. Right for the bench, wrong for a dial, so the page can stop it.
     var glides = true
+    /// Projects and devices dropped on the window go the same way as from the Finder, so Save knows where they belong
+    var dropped: (([URL]) -> Void)?
+    override func performDragOperation(_ i: NSDraggingInfo) -> Bool {
+        let l = (i.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        if let dropped, l.contains(where: { $0.pathExtension.lowercased() == "databand" }) { draggingExited(i); dropped(l); return true }
+        return super.performDragOperation(i)
+    }
     override func scrollWheel(with e: NSEvent) {
         if e.phase == .began || e.phase == .mayBegin { glides = true }
         if !glides && !e.momentumPhase.isEmpty { return }
@@ -35,6 +42,11 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     let ui = Bundle.main.resourceURL!.appendingPathComponent("ui").standardizedFileURL
     var readable: [String: URL] = [:]      // files the person chose to open
     var writable: [String: URL] = [:]      // places the person chose to save to
+    var pieces: [String: (file: FileHandle, url: URL)] = [:]   // files that are being written piece by piece
+    var opened: [String: FileHandle] = [:] // projects stay open for reading, also when a newer version takes their place
+    var projects: [String: (url: URL, mark: Data?)] = [:]      // where Save writes to
+    var saving: [String: String] = [:]     // place to write -> project
+    let store = Store()
     var live = Set<ObjectIdentifier>()     // requests WebKit has not cancelled
     var ready = false
     var waiting: [URL] = []
@@ -64,6 +76,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.preferences.isElementFullscreenEnabled = true
         web = BenchView(frame: frame, configuration: config)
         web.navigationDelegate = self
+        web.dropped = { [weak self] in self?.hand($0) }
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = false
         web.underPageBackgroundColor = theme == "light" ? .white : .black
@@ -98,22 +111,31 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
-    func windowShouldClose(_ w: NSWindow) -> Bool { mayDiscard() }
-    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply { mayDiscard() ? .terminateNow : .terminateCancel }
+    func windowShouldClose(_ w: NSWindow) -> Bool { mayClose { w.close() } }
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply { mayClose { a.terminate(nil) } ? .terminateNow : .terminateCancel }
 
-    private var discardAgreed = false
-    func mayDiscard() -> Bool {
+    private var closing = false, asking = false
+    /// Something unsaved: the page asks, saves if wanted, and then the app closes after all
+    func mayClose(_ then: @escaping () -> Void) -> Bool {
+        guard !closing, ready, page["edited"] as? Bool == true else { return true }
+        if asking || window.attachedSheet != nil { return false }
+        asking = true
+        web.callAsyncJavaScript("return await Project.mayClose()", arguments: [:], in: nil, in: .page) { r in
+            self.asking = false
+            if case .success(let v) = r, v as? Bool == true { self.closing = true; then() }
+        }
+        return false
+    }
+    func askToSave(_ name: String, _ done: @escaping (String) -> Void) {
         #if TESTING
-        return true
+        done(Test.answer)
         #else
-        guard !discardAgreed, page["edited"] as? Bool == true else { return true }
         let a = NSAlert()
-        a.messageText = "Quit without keeping this camera?"
-        a.informativeText = "This build cannot save projects yet. Your camera and its variants will be lost. Exported pictures and device files stay."
-        a.addButton(withTitle: "Cancel")
-        a.addButton(withTitle: "Quit").hasDestructiveAction = true
-        discardAgreed = a.runModal() == .alertSecondButtonReturn
-        return discardAgreed
+        a.messageText = "Do you want to save “\(name)”?"
+        a.informativeText = "Your changes will be lost if you don’t save them."
+        a.addButton(withTitle: "Save"); a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: "Don’t Save").hasDestructiveAction = true
+        a.beginSheetModal(for: window) { done($0 == .alertFirstButtonReturn ? "save" : $0 == .alertThirdButtonReturn ? "drop" : "cancel") }
         #endif
     }
 
@@ -135,8 +157,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     // MARK: files
 
     /// Folders are replaced by the pictures directly inside them.
-    func describe(_ urls: [URL]) -> [[String: String]] {
-        var out: [[String: String]] = []
+    func describe(_ urls: [URL]) -> [[String: Any]] {
+        var out: [[String: Any]] = []
         for u in urls {
             #if !TESTING
             NSDocumentController.shared.noteNewRecentDocumentURL(u)
@@ -150,7 +172,11 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             for f in files {
                 let id = UUID().uuidString
                 readable[id] = f
-                out.append(["id": id, "name": f.lastPathComponent])
+                if f.pathExtension.lowercased() == "databand" {
+                    opened[id] = try? FileHandle(forReadingFrom: f)
+                    projects[id] = (f, try? f.bookmarkData())
+                }
+                out.append(["id": id, "name": f.lastPathComponent, "size": (try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0])
             }
         }
         return out
@@ -171,20 +197,36 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             p.canChooseFiles = false
             p.canChooseDirectories = true
         } else {
-            p.message = "Open pictures or a folder of pictures"
-            p.allowedContentTypes = [.image]
+            p.message = "Open pictures, a folder of pictures, a project or a device"
+            p.allowedContentTypes = [.image] + ["databand", "dbdevice"].compactMap { UTType(filenameExtension: $0) }
             p.canChooseDirectories = true
             p.allowsMultipleSelection = true
         }
-        p.beginSheetModal(for: window) { r in done(r == .OK ? ["files": self.describe(p.urls), "chosen": true] : ["files": [[String: String]](), "chosen": false]) }
+        p.beginSheetModal(for: window) { r in done(r == .OK ? ["files": self.describe(p.urls), "chosen": true] : ["files": [[String: Any]](), "chosen": false]) }
     }
 
-    func chooseTarget(_ name: String, _ done: @escaping (Any?) -> Void) {
+    /// Where the project is now, even if it was renamed or moved in the Finder. Not in the Trash
+    func place(_ id: String) -> URL? {
+        guard let p = projects[id] else { return nil }
+        if FileManager.default.fileExists(atPath: p.url.path) { return p.url }
+        var old = false
+        guard let m = p.mark, let u = try? URL(resolvingBookmarkData: m, options: [.withoutUI, .withoutMounting], bookmarkDataIsStale: &old),
+              FileManager.default.fileExists(atPath: u.path), !u.path.contains("/.Trash") else { return nil }
+        return u
+    }
+    /// project: save to its own place without asking
+    func chooseTarget(_ name: String, project: String? = nil, _ done: @escaping (Any?) -> Void) {
         let finish = { (u: URL) in
             let id = UUID().uuidString
             self.writable[id] = u
-            done(["id": id, "name": u.lastPathComponent])
+            var r = ["id": id, "name": u.lastPathComponent]
+            if u.pathExtension.lowercased() == "databand" {
+                let doc = project ?? UUID().uuidString
+                self.saving[id] = doc; r["doc"] = doc
+            }
+            done(r)
         }
+        if let project, let u = place(project) { finish(u); return }
         #if TESTING
         if let u = Test.saveTo { finish(u.appendingPathComponent(name)); return }
         #endif
@@ -204,12 +246,67 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         let key = ObjectIdentifier(task)
         live.insert(key)
         let req = task.request, parts = req.url!.pathComponents.filter { $0 != "/" }
+        // a piece of a large file. It grows beside its place and only takes it when it is complete
+        if parts.first == "piece", parts.count == 2 {
+            let id = parts[1], body = Host.body(of: req)
+            var why = "The file could not be written."
+            if pieces[id] == nil, let target = writable[id] {
+                do {
+                    let dir = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
+                    let u = dir.appendingPathComponent(target.lastPathComponent)
+                    try Data().write(to: u)
+                    pieces[id] = (try FileHandle(forWritingTo: u), u)
+                } catch { why = error.localizedDescription }
+            }
+            let to = pieces[id]
+            background(task, key) {
+                guard let to else { return (500, "text/plain", Data(why.utf8)) }
+                do { try to.file.write(contentsOf: body); return (200, "text/plain", Data()) }
+                catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
         if parts.first == "write", parts.count == 2 {
             let target = writable.removeValue(forKey: parts[1]), body = Host.body(of: req)
+            let grown = pieces.removeValue(forKey: parts[1]), doc = saving.removeValue(forKey: parts[1])
             background(task, key) {
                 guard let target else { return (404, "text/plain", Data()) }
-                do { try body.write(to: target, options: .atomic); return (200, "text/plain", Data()) }
+                do {
+                    if let grown {
+                        defer { try? FileManager.default.removeItem(at: grown.url.deletingLastPathComponent()) }
+                        try grown.file.write(contentsOf: body)
+                        try grown.file.synchronize(); try grown.file.close()
+                        if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: grown.url) }
+                        else { try FileManager.default.moveItem(at: grown.url, to: target) }
+                    } else { try body.write(to: target, options: .atomic) }
+                    if let doc {
+                        let mark = try? target.bookmarkData()
+                        DispatchQueue.main.async {
+                            self.projects[doc] = (target, mark)
+                            #if !TESTING
+                            NSDocumentController.shared.noteNewRecentDocumentURL(target)
+                            #endif
+                        }
+                    }
+                    return (200, "text/plain", Data())
+                } catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
+        if parts.first == "keep", parts.count == 2 {
+            let body = Host.body(of: req), store = store
+            background(task, key) {
+                do { try store.keep(parts[1], body); return (200, "text/plain", Data()) }
                 catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
+        // a part of a project: /file/id/from/length
+        if parts.first == "file", parts.count == 4 {
+            let f = opened[parts[1]], from = Int(parts[2]) ?? -1, n = Int(parts[3]) ?? -1
+            background(task, key) {
+                guard let f, from >= 0, n >= 0, n <= 1 << 30, let d = Host.read(f, from, n) else { return (404, "text/plain", Data("The project could not be read.".utf8)) }
+                return (200, "application/octet-stream", d)
             }
             return
         }
@@ -240,6 +337,18 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             }
         }
     }
+    /// nil if the file ends before that
+    static func read(_ f: FileHandle, _ from: Int, _ n: Int) -> Data? {
+        let end = (try? f.seekToEnd()) ?? 0
+        guard UInt64(from) + UInt64(n) <= end else { return nil }
+        var d = Data(count: n), at = 0
+        while at < n {
+            let k = d.withUnsafeMutableBytes { pread(f.fileDescriptor, $0.baseAddress! + at, n - at, off_t(from + at)) }
+            if k <= 0 { return nil }
+            at += k
+        }
+        return d
+    }
     static func body(of r: URLRequest) -> Data {
         if let b = r.httpBody { return b }
         guard let s = r.httpBodyStream else { return Data() }
@@ -263,7 +372,24 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         guard m.frameInfo.isMainFrame, let q = m.body as? [String: Any], let what = q["do"] as? String else { reply(nil, "Unknown message"); return }
         switch what {
         case "open": chooseFiles(q["kind"] as? String ?? "") { reply($0, nil) }
-        case "save": chooseTarget(q["name"] as? String ?? "databand") { reply($0, nil) }
+        case "save": chooseTarget(q["name"] as? String ?? "databand", project: q["project"] as? String) { reply($0, nil) }
+        case "drop":                                   // a file that was begun and is not wanted any more
+            if let id = q["id"] as? String {
+                writable[id] = nil; saving[id] = nil
+                if let p = pieces.removeValue(forKey: id) { try? p.file.close(); try? FileManager.default.removeItem(at: p.url.deletingLastPathComponent()) }
+            }
+            reply(nil, nil)
+        case "ask": askToSave(q["name"] as? String ?? appName) { reply($0, nil) }
+        case "keep":
+            let paths = (q["paths"] as? [String: String] ?? [:]).compactMapValues { readable[$0]?.path }
+            let project = (q["doc"] as? String).flatMap { place($0)?.path }
+            store.write(q["json"] as? String ?? "", paths, project) { reply($0, nil) }
+        case "forget": store.forget { reply(true, nil) }
+        case "alive": store.alive(); reply(nil, nil)
+        case "recover": recover { reply($0, nil) }
+        case "devices": reply(store.devices(), nil)
+        case "keepDevice": reply(store.add(q["name"] as? String ?? "", q["text"] as? String ?? "") as Any? ?? NSNull(), nil)
+        case "dropDevice": reply(store.trash(q["file"] as? String ?? ""), nil)
         case "state":
             page = q
             window.isDocumentEdited = q["edited"] as? Bool == true
@@ -296,6 +422,34 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             reply(nil, "Unknown message")
         }
     }
+    /// What was not saved when the app stopped last time. If bringing it back stopped the app too, the person decides
+    func recover(_ done: @escaping (Any?) -> Void) {
+        guard let w = store.left() else { done(NSNull()); return }
+        let give = {
+            self.store.trying()
+            var files: [String: [String: Any]] = [:], doc: Any = NSNull()
+            for (k, u) in w.files {
+                let id = UUID().uuidString
+                self.readable[id] = u
+                files[k] = ["id": id, "size": (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0, "own": u.pathExtension == "bin"]
+            }
+            if let p = w.project {
+                let id = UUID().uuidString
+                self.projects[id] = (p, try? p.bookmarkData()); doc = ["id": id, "name": p.lastPathComponent]
+            }
+            done(["json": w.json, "files": files, "doc": doc])
+        }
+        guard w.tried else { give(); return }
+        #if TESTING
+        if Test.answer == "drop" { store.toTrash(); done(NSNull()) } else { give() }
+        #else
+        let a = NSAlert()
+        a.messageText = "Bring back your unsaved work?"
+        a.informativeText = "\(appName) stopped while it was doing that last time. If you start fresh, the unsaved work goes to the Trash."
+        a.addButton(withTitle: "Bring Back"); a.addButton(withTitle: "Start Fresh")
+        if a.runModal() == .alertFirstButtonReturn { give() } else { store.toTrash(); done(NSNull()) }
+        #endif
+    }
     func call(_ command: String, _ args: [String: Any] = [:]) {
         web.callAsyncJavaScript("return window.fromMac(command, args)", arguments: ["command": command, "args": args], in: nil, in: .page)
     }
@@ -310,7 +464,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
         ready = false
         page = [:]
-        failed("The workbench stopped working and has to start again. This can happen when memory runs out.")
+        failed("The workbench stopped working and has to start again. This can happen when memory runs out. Unsaved work comes back by itself.")
         w.load(URLRequest(url: URL(string: "databand://app/index.html")!))
     }
     func failed(_ why: String) {
@@ -379,14 +533,15 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             .separator(), sys("Quit \(appName)", "terminate:", "q")])
         let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
         recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
-        _ = menu("File", [page("Open Pictures…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
+        _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
+            page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
             page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
             page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
         let sizes = NSMenu(title: "Sensor Size"), sensor = NSMenuItem(title: "Sensor Size", action: nil, keyEquivalent: ""); sensor.submenu = sizes
         [page("1 Megapixel", "mp1"), page("3 Megapixels", "mp3"), page("6 Megapixels", "mp6"), page("12 Megapixels", "mp12"), page("Size of the Picture, up to 24", "mp24")].forEach(sizes.addItem)
-        _ = menu("Device", [sensor, .separator(), page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s"), page("Import Device…", "openDevice"), .separator(),
+        _ = menu("Device", [sensor, .separator(), page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s", [.command, .option]), page("Import Device…", "openDevice"), .separator(),
             page("Repair All", "repairAll"), page("Shutter", "shutter", "s", [])])
         _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
             page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),

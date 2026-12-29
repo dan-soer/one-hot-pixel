@@ -8,7 +8,13 @@ if [[ "${1:-}" == speed ]]; then sips -s format jpeg -z 3000 4000 ui/assets/logo
   DB_TEST=$PWD/tests/perf.js DB_OUT=$out DB_FILES="$out/in/photo.jpg" build/databand-test.app/Contents/MacOS/databand2001; exit; fi
 i=0; for f in 'b 10.png' 'b 2.jpg' 'ü.heic'; do i=$((i+1)); sips -s format ${${${f:e}/jpg/jpeg}} -z $((300*i)) $((500*i)) ui/assets/logo-light.png --out "$out/in/folder/$f" >/dev/null; done
 echo no > "$out/in/folder/notes.txt"; sips -z 900 1600 ui/assets/logo-dark.png --out "$out/in/single.png" >/dev/null; sips -s format jpeg -z 4000 3000 ui/assets/logo-dark.png --out "$out/in/photo.jpg" >/dev/null
-one() { mkdir -p "$out/$1"; cat tests/lib.js tests/$1.js > "$out/$1/test.js"
+one() { mkdir -p "$out/$1"; if [[ -n "${3:-}" ]]; then cp "$3" "$out/$1/test.js"; else cat tests/lib.js tests/$1.js > "$out/$1/test.js"; fi
   DB_TEST=$out/$1/test.js DB_OUT=$out/$1 DB_FILES="${2:-$out/in/folder:$out/in/single.png}" build/databand-test.app/Contents/MacOS/databand2001 > "$out/$1/log.txt" 2>&1 || true; }
-one ui & one controls & one look & one dials & one mac & one devices & one engine "$out/in/photo.jpg" & wait
-cat "$out"/{ui,controls,look,dials,mac,devices,engine}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine}/log.txt | grep -c 'ALL PASSED') == 7 ]]
+# four starts, one after the other: the first ends in a crash, the next ones find what it left
+files() { export DB_SUPPORT=$out/files1/support; one files1; b=$(grep '^CRASH' "$out/files1/log.txt" | cut -c7-)
+  { cat tests/lib.js; echo "const BEFORE=\`$b\`;"; cat tests/files2.js; } > "$out/files2.js"; one files2 "$out/files1/Night.databand" "$out/files2.js"; one files3
+  # the window closed by itself: the project has to be there, and nothing may be left to bring back
+  [[ -s $out/files3/001_dusk.databand && ! -e $DB_SUPPORT/Recovery/work.json ]] && ! grep -q FAIL "$out/files3/log.txt" || echo "FAIL  Save while closing" > "$out/files3/log.txt"; }
+again() { export DB_SUPPORT=$out/files4/support DB_ANSWER=drop; one files4; touch "$DB_SUPPORT/tried"; one files5; }
+files & again & one ui & one controls & one look & one dials & one mac & one devices & one engine "$out/in/photo.jpg" & wait
+cat "$out"/{ui,controls,look,dials,mac,devices,engine,files1,files2,files3,files4,files5}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,files1,files2,files3,files4,files5}/log.txt | grep -c 'ALL PASSED') == 12 ]]

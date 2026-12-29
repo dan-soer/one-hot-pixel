@@ -19,6 +19,7 @@ enum Test {
     static let env = ProcessInfo.processInfo.environment
     static var files: [URL]? { env["DB_FILES"].map { $0.split(separator: ":").map { URL(fileURLWithPath: String($0)) } } }
     static var saveTo: URL? { env["DB_OUT"].map { URL(fileURLWithPath: $0) } }
+    static var answer = env["DB_ANSWER"] ?? "cancel"     // what the person would click in a question
     static func run(_ h: Host) {
         guard let p = env["DB_TEST"], let js = try? String(contentsOfFile: p, encoding: .utf8) else { return }
         // the real mouse must not join in: a small move between press and release would turn a click into a drag
@@ -57,6 +58,11 @@ enum Test {
                 let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: f, timestamp: now, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: UInt16(q["code"] as? Int ?? 0))!
                 if t == .keyUp || !NSApp.mainMenu!.performKeyEquivalent(with: e) { w.sendEvent(e) }
             }
+        case "answer": answer = q["text"] as! String
+        case "close": DispatchQueue.main.async { w.performClose(nil) }
+        case "crash": kill(getpid(), SIGKILL)
+        case "exists": reply(FileManager.default.fileExists(atPath: saveTo!.appendingPathComponent(q["name"] as! String).path), nil); return true
+        case "move": try? FileManager.default.moveItem(at: saveTo!.appendingPathComponent(q["name"] as! String), to: saveTo!.appendingPathComponent(q["to"] as! String))
         case "finder": h.application(NSApp, open: Test.files ?? [])
         case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0)] as [Any] }, nil); return true
         case "shot":

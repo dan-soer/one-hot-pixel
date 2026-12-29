@@ -8,7 +8,7 @@ const Render=(function(){
   o.w.onerror=e=>{e.preventDefault();fail('The picture engine stopped: '+e.message);};return o;}
  const lanes=Object.fromEntries(Object.keys(MB).map(k=>[k,start(k)]));
  /* a worker gets each picture once, just before it first needs it, and forgets it when others have come since */
- async function hand(o,s){const need=new Set([s.file,...s.nodes.map(k=>k.p.b)].filter(Boolean));for(const id of need){if(o.has.delete(id)){o.has.add(id);continue;}const m=await Folder.need(id);if(!m)continue;o.has.add(id);const d=await m.parcel();o.w.postMessage({media:d},d.base?[d.base]:[]);}
+ async function hand(o,s){const need=new Set([s.file,...s.nodes.map(k=>k.p.b)].filter(Boolean));for(const id of need){if(o.has.delete(id)){o.has.add(id);continue;}const m=await Folder.need(id).catch(()=>null);if(!m)continue;o.has.add(id);const d=await m.parcel();o.w.postMessage({media:d},d.base?[d.base]:[]);}
   for(const id of o.has){if(o.has.size<=4)break;if(!need.has(id)){o.has.delete(id);o.w.postMessage({forget:id});}}}
  const ask=(o,id,msg)=>new Promise(f=>{o.jobs.set(id,f);o.w.postMessage(msg);});
  /* size: 'exact' or a number for a preview. look: {nodes, source, damage} asks for more than the finished picture, same leaves the picture itself out because the window has it */
@@ -25,5 +25,11 @@ const Folder=(function(){
   const p=(async()=>{const m=Scene.item({...await Render.open(await e.get()),id:e.id,name:e.name});media.push(m);const keep=new Set([S.file,id,...S.nodes.map(k=>k.p.b)]);for(let i=0;media.length>10&&i<media.length;)if(!keep.has(media[i].id)&&known.has(media[i].id))media.splice(i,1);else i++;return m;})();
   wait.set(id,p);try{return await p;}finally{wait.delete(id);}}
  const known=new Map();
- return {need,entry,get list(){return list;},set(files){const l=files.map(f=>({id:'f'+(++n),name:f.name,get:f.get||(async()=>f)}));l.forEach(e=>known.set(e.id,e));list=l;return l;},own(items){list=items;items.forEach(m=>{if(!media.includes(m))media.push(m);});}};
+ const make=f=>{const e={id:'f'+(++n),name:f.name,size:f.size,src:f.src,get:f.get||(async()=>f)};known.set(e.id,e);return e;};
+ /* a picture as a file to keep: its bytes are in memory, in a file, or it is one the app draws itself */
+ const item=id=>{const m=media.find(k=>k.id===id),e=known.get(id);if(m&&m.gen)return {id,name:m.name,gen:true};if(!e)return null;return {id,name:e.name,size:e.size,src:e.src,get:async()=>m&&m.file||e.get()};};
+ const own=items=>{list=items;items.forEach(m=>{if(!known.has(m.id)&&!media.includes(m))media.push(m);});};
+ /* another project: only its pictures stay */
+ const swap=(items,all)=>{const keep=new Set([...items,...all].map(e=>e.id));for(const id of [...known.keys()])if(!keep.has(id))known.delete(id);for(let i=media.length;i--;)if(!keep.has(media[i].id)&&!media[i].gen)media.splice(i,1);own(items);};
+ return {need,entry,make,item,swap,own,get list(){return list;},set(files){list=files.map(make);return list;}};
 })();

@@ -14,6 +14,12 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>databand Project</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>CFBundleTypeIconFile</key><string>AppIcon</string>
+<key>LSHandlerRank</key><string>Owner</string>
+<key>LSItemContentTypes</key><array><string>local.databand2001.project</string></array>
+</dict><dict>
 <key>CFBundleTypeName</key><string>Picture</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>
 <key>LSHandlerRank</key><string>None</string>
@@ -25,6 +31,11 @@
 <key>LSItemContentTypes</key><array><string>local.databand2001.device</string></array>
 </dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>local.databand2001.project</string>
+<key>UTTypeDescription</key><string>databand Project</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>databand</string></array></dict>
+</dict><dict>
 <key>UTTypeIdentifier</key><string>local.databand2001.device</string>
 <key>UTTypeDescription</key><string>databand Device</string>
 <key>UTTypeConformsTo</key><array><string>public.json</string></array>
