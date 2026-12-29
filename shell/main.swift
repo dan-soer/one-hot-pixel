@@ -675,7 +675,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
-        NSApp.helpMenu = menu("Help", [page("How It Works", "about", "?", [])])
+        NSApp.helpMenu = menu("Help", [page("How It Works", "about", "?", []), page("Manual", "manual")])
         return bar
     }
 }

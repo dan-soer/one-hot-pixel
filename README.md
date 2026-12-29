@@ -5,6 +5,7 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 - `./build.sh` makes `build/databand2001.00.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
 - `./tests/run.sh` drives the real window, in the background, and saves screenshots to `build/test-out/`.
 - `./tests/run.sh speed` measures how fast the window reacts. A click should show within 25 ms.
+- `./release.sh` packs `build/databand2001.00.dmg` and says what still stands in the way of publishing it. `--mac-fonts` leaves the four fonts out; `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
 
 | Folder | Contents |
 |---|---|
@@ -13,7 +14,7 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 | | `project.js` saves and opens projects and brings back unsaved work, `check.js` reads files from strangers: only what a camera can have gets through |
 | `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and the heat on the sensor (they only move or take away what the picture has, nothing is painted on), `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
 | | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks, `rewire.js` lets you plug wires inside a part in elsewhere. `glue.js` connects them |
-| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts |
+| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts, `manual.js` the manual |
 | `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
 | `tests/` | the test run and its test-only additions |
 
@@ -26,6 +27,10 @@ The four fonts lie in `ui/fonts/` and are not part of the repository, because th
 A project (`.databand`) is one file: the pictures as they were opened, then all variants and the bench as JSON, then 16 bytes with the version. It holds the whole folder up to 300 MB, above that only the pictures some variant uses. A device (`.dbdevice`) is JSON: parts, damage, creator, note and what it is based on, never a picture. Both carry a version number.
 
 Unsaved work is written every 1.5 seconds to `~/Library/Application Support/databand2001.00/Recovery` and comes back by itself after a crash. If bringing it back crashes the app as well, it asks the next time. The devices of the shelf lie in `Devices` beside it.
+
+## Keyboard
+
+Tab goes over the parts, the open drawer, the buttons of the bar and, inside a part, its controls. Enter does what a click does, the arrow keys turn (with Shift ten times as fast), Delete repairs. Scratching, heating and plugging wires in elsewhere need the pointer.
 
 ## Exporting
 
@@ -45,6 +50,6 @@ The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless chan
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
-The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects), 4 (folders and raw files) and 5 (video) are done.
+The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects), 4 (folders and raw files) and 5 (video) are done. Of step 6 (release) only the font licences and the signature are missing.
 
 `ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.
