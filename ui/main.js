@@ -7,7 +7,7 @@ window.fromMac=(c,a)=>{
  if(c==='opened'){openPictures(a.files);return;}
  if(!$('modal').hidden&&!inText())return;
  if(inText()){if(c==='undo'||c==='redo')document.execCommand(c);return;}
- const f={open:askPictures,openDevice:askDevice,saveDevice:saveDialog,export:exportPicture,undo,redo,home:()=>document.body.classList.contains('bigpic')?wholePic():closePart(),zoomIn:()=>zoomMid(1.5),zoomOut:()=>zoomMid(1/1.5),big:()=>bigPic(!document.body.classList.contains('bigpic')),light:()=>theme('light'),dark:()=>theme('dark'),help:()=>help($('helpBox').hidden)}[c];
+ const f={open:askPictures,openDevice:askDevice,saveDevice:saveDialog,export:exportPicture,undo,redo,home:()=>document.body.classList.contains('bigpic')?wholePic():closePart(),zoomIn:()=>zoomMid(1.5),zoomOut:()=>zoomMid(1/1.5),big:()=>bigPic(!document.body.classList.contains('bigpic')),light:()=>theme('light'),dark:()=>theme('dark'),auto:()=>theme('auto'),settings:settingsDialog,find:findAnything,remove:()=>removeSel(),image:()=>setView('image'),compare:()=>setView('compare'),damage:()=>setView('damage'),hex:()=>setView('hex'),help:()=>help($('helpBox').hidden)}[c];
  if(f)f();};
-setSplit(window.startSplit||0);theme(window.startTheme||'dark');media=[Scene.harbourPhoto()];S=emptyState(media[0].id);initTree();drawAll();refresh();report();
+setSplit(window.startSplit||0);ui.creator=window.startCreator||'';theme(window.startTheme||'auto');media=[Scene.harbourPhoto()];S=emptyState(media[0].id);initTree();drawAll();refresh();report();
 Mac.ready();

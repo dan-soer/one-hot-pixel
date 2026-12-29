@@ -28,7 +28,7 @@ final class BenchView: WKWebView {
     }
 }
 
-final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation,
+final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, NSMenuDelegate,
                   WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: BenchView!
@@ -46,14 +46,18 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
-        let theme = UserDefaults.standard.string(forKey: "Theme") == "light" ? "light" : "dark"
         #if TESTING
-        let split = 0.0
+        let split = 0.0, look = "dark", creator = ""
         #else
         let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
+        let look = UserDefaults.standard.string(forKey: "Look") ?? "auto"   // auto follows the Mac
+        let creator = UserDefaults.standard.string(forKey: "Creator") ?? ""
         #endif
+        dress(look)
+        let theme = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
+        let name = String(data: (try? JSONEncoder().encode(creator)) ?? Data("\"\"".utf8), encoding: .utf8)!
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(theme)';window.startSplit=\(split)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startCreator=\(name)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
         web = BenchView(frame: frame, configuration: config)
@@ -76,7 +80,6 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
-        window.appearance = NSAppearance(named: theme == "light" ? .aqua : .darkAqua)
         window.center()
         #if !TESTING
         window.setFrameAutosaveName("Workbench")
@@ -112,6 +115,12 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         #endif
     }
 
+    /// nil lets the window follow the Mac
+    func dress(_ look: String) {
+        let a = look == "light" ? NSAppearance(named: .aqua) : look == "dark" ? NSAppearance(named: .darkAqua) : nil
+        if NSApp.appearance?.name != a?.name { NSApp.appearance = a }
+    }
+
     // Finder: "Open With", or files dropped on the Dock icon
     func application(_ a: NSApplication, open urls: [URL]) {
         if ready { hand(urls) } else { waiting += urls }
@@ -127,6 +136,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     func describe(_ urls: [URL]) -> [[String: String]] {
         var out: [[String: String]] = []
         for u in urls {
+            #if !TESTING
+            NSDocumentController.shared.noteNewRecentDocumentURL(u)
+            #endif
             var files = [u]
             if (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                 let inside = (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: [.contentTypeKey], options: .skipsHiddenFiles)) ?? []
@@ -150,7 +162,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         p.canChooseFiles = true
         if kind == "device" {
             p.message = "Open a device file"
-            p.allowedContentTypes = [.json] + [UTType(filenameExtension: "dbdevice")].compactMap { $0 }
+            p.allowedContentTypes = [UTType(filenameExtension: "dbdevice"), .json].compactMap { $0 }
         } else {
             p.message = "Open pictures or a folder of pictures"
             p.allowedContentTypes = [.image]
@@ -249,13 +261,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page = q
             window.isDocumentEdited = q["edited"] as? Bool == true
             if let t = q["theme"] as? String {
-                window.appearance = NSAppearance(named: t == "light" ? .aqua : .darkAqua)
                 web.underPageBackgroundColor = t == "light" ? .white : .black
-                #if !TESTING
-                UserDefaults.standard.set(t, forKey: "Theme")
-                #endif
             }
+            if let l = q["look"] as? String { dress(l) }
+            if let t = q["title"] as? String { window.title = "\(t) — \(appName)" }
             #if !TESTING
+            if let l = q["look"] as? String { UserDefaults.standard.set(l, forKey: "Look") }
+            if let c = q["creator"] as? String { UserDefaults.standard.set(c, forKey: "Creator") }
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
             reply(nil, nil)
@@ -308,12 +320,39 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         guard let c = i.representedObject as? String else { return true }
         guard ready, window.attachedSheet == nil else { return false }
         switch c {
-        case "undo": return page["undo"] as? Bool ?? false
-        case "redo": return page["redo"] as? Bool ?? false
-        case "light", "dark": i.state = page["theme"] as? String == c ? .on : .off; return true
+        case "undo", "redo":
+            let can = page[c] as? Bool ?? false, what = page[c + "es"] as? String ?? "", verb = c == "undo" ? "Undo" : "Redo"
+            i.title = can && !what.isEmpty ? "\(verb) “\(what.count > 40 ? what.prefix(39) + "…" : what)”" : verb
+            return can
+        case "remove":
+            let n = page["part"] as? String ?? ""
+            i.title = n.isEmpty ? "Remove Part" : "Remove \(n)"
+            return !n.isEmpty && !typing
+        case "big", "help": return !typing     // single keys, which belong to the text while you type
+        case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
+        case "image", "compare", "damage", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
         default: return true
         }
     }
+    var typing: Bool { page["typing"] as? Bool ?? false }
+
+    /// Open Recent. The Mac keeps the list itself, also for the Dock
+    func menuNeedsUpdate(_ m: NSMenu) {
+        m.removeAllItems()
+        let list = NSDocumentController.shared.recentDocumentURLs
+        for u in list {
+            let i = NSMenuItem(title: FileManager.default.displayName(atPath: u.path), action: #selector(openRecent(_:)), keyEquivalent: "")
+            i.target = self; i.toolTip = u.path; i.image = NSWorkspace.shared.icon(forFile: u.path); i.image?.size = NSSize(width: 16, height: 16)
+            i.representedObject = u
+            m.addItem(i)
+        }
+        if !list.isEmpty { m.addItem(.separator()) }
+        let c = NSMenuItem(title: "Clear Menu", action: list.isEmpty ? nil : #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "")
+        c.target = NSDocumentController.shared
+        m.addItem(c)
+    }
+    @objc func openRecent(_ i: NSMenuItem) { if ready, let u = i.representedObject as? URL { hand([u]) } }
+
     func makeMenu() -> NSMenu {
         let bar = NSMenu()
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -327,15 +366,19 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         func sys(_ t: String, _ s: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: Selector((s)), keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
-        _ = menu(appName, [sys("About \(appName)", "orderFrontStandardAboutPanel:"), .separator(),
+        _ = menu(appName, [sys("About \(appName)", "orderFrontStandardAboutPanel:"), .separator(), page("Settings…", "settings", ","), .separator(),
             sys("Hide \(appName)", "hide:", "h"), sys("Hide Others", "hideOtherApplications:", "h", [.command, .option]), sys("Show All", "unhideAllApplications:"),
             .separator(), sys("Quit \(appName)", "terminate:", "q")])
-        _ = menu("File", [page("Open Pictures…", "open", "o"), page("Open Device…", "openDevice", "O"), .separator(),
+        let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
+        recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
+        _ = menu("File", [page("Open Pictures…", "open", "o"), recent, page("Open Device…", "openDevice", "O"), .separator(),
             page("Save Camera as Device…", "saveDevice", "d"), page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
-            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), sys("Select All", "selectAll:", "a")])
-        _ = menu("View", [page("Whole Bench", "home", "0"), page("Lean In", "zoomIn", "+"), page("Lean Back", "zoomOut", "-"), .separator(),
-            page("Enlarge Picture", "big"), .separator(), page("Light", "light"), page("Dark", "dark"), .separator(),
+            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), sys("Select All", "selectAll:", "a"), .separator(),
+            page("Remove Part", "remove", "\u{8}"), page("Find Anything…", "find", "k")])
+        _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Bytes", "hex", "4"), .separator(),
+            page("Whole Bench", "home", "0"), page("Lean In", "zoomIn", "+"), page("Lean Back", "zoomOut", "-"), .separator(),
+            page("Enlarge Picture", "big", "f", []), .separator(), page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
         NSApp.helpMenu = menu("Help", [page("Signs and Hands", "help", "?")])

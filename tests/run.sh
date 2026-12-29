@@ -10,5 +10,5 @@ i=0; for f in 'b 10.png' 'b 2.jpg' 'ü.heic'; do i=$((i+1)); sips -s format ${${
 echo no > "$out/in/folder/notes.txt"; sips -z 900 1600 ui/assets/logo-dark.png --out "$out/in/single.png" >/dev/null
 one() { mkdir -p "$out/$1"; cat tests/lib.js tests/$1.js > "$out/$1/test.js"
   DB_TEST=$out/$1/test.js DB_OUT=$out/$1 DB_FILES="$out/in/folder:$out/in/single.png" build/databand-test.app/Contents/MacOS/databand2001 > "$out/$1/log.txt" 2>&1 || true; }
-one ui & one controls & one look & one dials & wait
-cat "$out"/{ui,controls,look,dials}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials}/log.txt | grep -c 'ALL PASSED') == 4 ]]
+one ui & one controls & one look & one dials & one mac & wait
+cat "$out"/{ui,controls,look,dials,mac}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac}/log.txt | grep -c 'ALL PASSED') == 5 ]]

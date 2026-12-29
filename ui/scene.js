@@ -53,7 +53,7 @@ const Scene=(function(){
  const clip=()=>item('harbour-garden.mov','clip',480,320,48,(c,f)=>{f<24?harbour(c,f/24*.9,'dusk'):garden(c,(f-24)/24);grain(c,9,f);},{fps:12});
  async function fromFile(file){const u=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('“'+file.name+'” could not be read as a picture.'));i.src=u;});
    const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),base=mk(w,h);base.getContext('2d').drawImage(im,0,0,w,h);
-    return item(file.name,'photo',w,h,1,c=>c.getContext('2d').drawImage(base,0,0,c.width,c.height),{generated:false,base,file});}finally{URL.revokeObjectURL(u);}}
+    return item(file.name,'photo',w,h,1,c=>c.getContext('2d').drawImage(base,0,0,c.width,c.height),{generated:false,base,file,W0:im.naturalWidth,H0:im.naturalHeight});}finally{URL.revokeObjectURL(u);}}
  const revive=d=>Object.assign(d.bmp?item(d.name,d.kind,d.w,d.h,1,c=>c.getContext('2d').drawImage(d.bmp,0,0,c.width,c.height),{file:d.file}):d.kind==='clip'?clip():photo(d.name,...d.gen),{id:d.id});
  return {revive,harbourPhoto,gardenPhoto,series,clip,fromFile,mk,rgbOf};
 })();

@@ -24,9 +24,11 @@ function damageMap(m,part,r,j,give){let a=part?part.before:media.get(j.s.file).p
 async function work(j){
  if(stopped.delete(j.id)){postMessage({id:j.id,stopped:true});return;}
  try{const st=j.look?{}:null,r=await Pipe.run(j.s,ctx(j,st)),o={id:j.id,ok:r.ok,kind:r.kind,msg:r.msg,node:r.node},give=[];
-  if(r.ok){const p=r.rgb,n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4);for(let i=0,k=0,q=0;i<n;i++,k+=3,q+=4){d[q]=a[k];d[q+1]=a[k+1];d[q+2]=a[k+2];d[q+3]=255;}o.w=p.width;o.h=p.height;o.px=d.buffer;give.push(d.buffer);}
+  if(r.ok){const p=r.rgb,n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4);for(let i=0,k=0,q=0;i<n;i++,k+=3,q+=4){d[q]=a[k];d[q+1]=a[k+1];d[q+2]=a[k+2];d[q+3]=255;}o.w=p.width;o.h=p.height;o.px=d.buffer;give.push(d.buffer);
+   /* a number for the whole picture: equal means it looks the same */
+   {const u=new Uint32Array(d.buffer);let q=0x811c9dc5;for(let i=0;i<u.length;i++)q=Math.imul(q^u[i],0x01000193);o.sum=j.scale+'/'+(q>>>0);}}
   if(st){const L=j.look,at=id=>id&&st[id];
-   if(at(L.trace)){const {before:a,after:b}=st[L.trace];o.trace={id:L.trace,a:probe(a,L.whole,L.n),b:probe(b,L.whole,L.n)};}
+   if(at(L.trace)){const {before:a,after:b}=st[L.trace];o.trace={id:L.trace,a:probe(a,L.whole,L.n),b:probe(b,L.whole,L.n),len:a.bytes.length};}
    if(L.map)o.map=damageMap(L.map,at(L.map.id),r,j,give);
    if(at(L.peek))o.peek=peek(st[L.peek]);
    /* the data itself, for the bytes view */

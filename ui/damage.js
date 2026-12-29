@@ -75,10 +75,10 @@ const Dmg=(function(){
 
  /* ---------- cracks in a chip: the drawing splits open, red inside. One hit per level, hits join up */
  function hits(x,y,w,h,level,s,i){return Array.from({length:level},(_,j)=>[x+30+(w-48)*DataEngine.hash(s+i*31+j*7),y+18+(h-54)*DataEngine.hash(s+i*17+j*3)]);}
-  function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1,w/130)*(far?1.6:1),W=far?4.5:1.25,G=far?5:2;let gap='',run='',hole='',red='';const inn=q=>[cl(q[0],x+3,x+w-3),cl(q[1],y+3,y+h-22)];
+  function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1,w/130)*(far?1.5:1),W=far?2.6:1.25,G=far?3:2;let gap='',run='',hole='',red='';const inn=q=>[cl(q[0],x+3,x+w-3),cl(q[1],y+3,y+h-22)];
   /* fired ceramic: every blow knocks out one angular flake (red) and sends a few straight, kinked hairlines out of it; neighbouring blows share one */
   const arm=(q,a,b)=>{const n=q.length-1,r=k=>a+(b-a)*k/n;gap+=ribbon(q,k=>r(k)+G,k=>r(k)+G);run+=ribbon(q,r,r);};
-  pt.forEach(([a,b],j)=>{const z=s+i*97+j*13,t0=H(z,0)*6.283,R=(far?13:6.5)*(.6+.4*sc);
+  pt.forEach(([a,b],j)=>{const z=s+i*97+j*13,t0=H(z,0)*6.283,R=(far?9:6.5)*(.6+.4*sc);
    [0,2.7,4.4].forEach((o,k)=>{if(far&&k===2)return;let t=t0+o+(H(z,k+1)-.5)*.6,L=(k===2?22:32+H(z,k+10)*26)*sc,q=[[a,b]];for(let m=0;m<3;m++){const u=q[m],e=L*[.45,.2,.35][m];q.push(inn([u[0]+Math.cos(t)*e,u[1]+Math.sin(t)*e]));t+=(m?-1:1)*(H(z,k+20)>.5?1:-1)*(.5+H(z,k+30)*.35);}arm(q,W,.15);
     if(!far&&k<2){const o2=q[2],g=t+(H(z,k+40)>.5?.9:-.9);arm([o2,inn([o2[0]+Math.cos(g)*L*.3,o2[1]+Math.sin(g)*L*.3])],W*.5,.1);}});
    if(j){const [c,d]=pt[j-1],l=Math.hypot(c-a,d-b)||1,q=[[a,b]];[.35,.5,.8].forEach((m,k)=>{const o=(k%2?1:-1)*(3+H(z,k+70)*6);q.push(inn([a+(c-a)*m-(d-b)/l*o,b+(d-b)*m+(c-a)/l*o]));});q.push([c,d]);arm(q,W*.7,W*.7);}
