@@ -50,6 +50,4 @@ The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless chan
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
-The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects), 4 (folders and raw files) and 5 (video) are done. Of step 6 (release) only the font licences and the signature are missing.
-
 `ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.
