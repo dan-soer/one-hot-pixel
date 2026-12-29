@@ -1,12 +1,14 @@
 // The Mac side of One Hot Pixel: window, menus, dialogs and files.
 // The interface in ui/ is served from the private address databand://app/ and
-// talks to this file through one message handler. Nothing here touches the network.
+// talks to this file through one message handler. Nothing here touches the network;
+// the link for a coffee opens in your browser, and only when you click it.
 import AVFoundation
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit
 
 let appName = "One Hot Pixel"
+let coffee = "https://buymeacoffee.com/dan.soer"
 /// .databand is what projects were called before the app got its name
 let projectEndings = ["ohp", "databand"]
 
@@ -130,7 +132,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply { mayClose { a.terminate(nil) } ? .terminateNow : .terminateCancel }
 
     private var closing = false, asking = false
-    /// Something unsaved: the page asks, saves if wanted, and then the app closes after all
+    /// Something unsaved, or a project that is just being written: the page waits for it, asks, saves if wanted, and then the app closes after all
     func mayClose(_ then: @escaping () -> Void) -> Bool {
         guard !closing, ready else { return true }
         if asking || window.attachedSheet != nil { return false }
@@ -143,7 +145,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             if a.runModal() == .alertFirstButtonReturn { return false }
         }
         #endif
-        guard page["edited"] as? Bool == true else { return true }
+        // closing the last window asks for the same again, so the answer is remembered
+        guard page["edited"] as? Bool == true || page["saving"] as? Bool == true else { closing = true; return true }
         asking = true
         web.callAsyncJavaScript("return await Project.mayClose()", arguments: [:], in: nil, in: .page) { r in
             self.asking = false
@@ -418,7 +421,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         }
         // a part of a project: /file/id/from/length
         if parts.first == "file", parts.count == 4 {
-            let f = opened[parts[1]], from = Int(parts[2]) ?? -1, n = Int(parts[3]) ?? -1
+            // a clip nobody has looked at yet is not open
+            let f = opened[parts[1]] ?? readable[parts[1]].flatMap { try? FileHandle(forReadingFrom: $0) }, from = Int(parts[2]) ?? -1, n = Int(parts[3]) ?? -1
             background(task, key) {
                 guard let f, from >= 0, n >= 0, n <= 1 << 30, let d = Host.read(f, from, n) else { return (404, "text/plain", Data("The project could not be read.".utf8)) }
                 return (200, "application/octet-stream", d)
@@ -551,6 +555,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
             reply(nil, nil)
+        case "coffee":                                 // the one link that leaves the app. The address is fixed here, the page can't choose one
+            #if TESTING
+            print("BROWSER \(coffee)")
+            #else
+            NSWorkspace.shared.open(URL(string: coffee)!)
+            #endif
+            reply(true, nil)
         case "glide":
             web.glides = q["on"] as? Bool ?? true
             reply(nil, nil)

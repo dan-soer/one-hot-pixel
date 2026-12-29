@@ -12,7 +12,7 @@ const Engine=(function(){
  function digest(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return (a>>>0).toString(36)+(b>>>0).toString(36)+s.length;}
  /* what has been worked out, the oldest is forgotten first. Counted in bytes, because one picture can weigh 1 or 70 MB */
  const memo=new Map(),limit={bytes:5e8};
- function keep(key,pkt){memo.set(key,pkt);const seen=new Set();let sum=0;for(const [k,p] of [...memo].reverse()){if(!seen.has(p.bytes)){seen.add(p.bytes);sum+=p.bytes.length;}if(sum>limit.bytes&&p!==pkt||memo.size>300&&k!==key)memo.delete(k);}}
+ function keep(key,pkt){memo.set(key,pkt);const seen=new Set();let sum=0;for(const [k,p] of [...memo].reverse()){if(!seen.has(p.bytes)){seen.add(p.bytes);sum+=p.bytes.length;}if(sum>limit.bytes&&p!==pkt)memo.delete(k);}for(const k of memo.keys()){if(memo.size<=300)break;if(k!==key)memo.delete(k);}}
  const recall=k=>{const p=memo.get(k);if(p){memo.delete(k);memo.set(k,p);}return p;};
 
  const encode=(p,cell=1)=>{const q=Bytes.tiles(p,cell);return {kind:'file',bytes:Jpeg.encode(q),w0:p.width,h0:p.height,tile:q.tile};};
@@ -27,17 +27,25 @@ const Engine=(function(){
  function outType(g,id,depth=0){const n=g.nodes.find(x=>x.id===id);if(!n||depth>40||n.type==='in')return 'any';if(n.type==='device')return 'image';if(RANK[n.type]!==undefined)return TYPE[RANK[n.type]];const e=edgeTo(g,id,0);return e?outType(g,e.from,depth+1):'any';}
  /* a part that expects an earlier kind of data gets it through a converter */
  function converter(g,e){const t=g.nodes.find(n=>n.id===e.to),f=outType(g,e.from);if(!t||f==='any'||t.type==='out')return null;const want=t.type==='device'?'pixels':TYPE[RANK[t.type]];if(!want||e.port&&f!=='file')return null;return TYPE.indexOf(f)>TYPE.indexOf(want)?{from:f,to:want,mode:e.conv||(f==='file'?'decode':'clean')}:null;}
+ /* what one run knows about a set of cables: who feeds whom, and which parts have been worked out already. A part that feeds two
+    others is asked for twice, so without this a row of mixers would double the work with every part */
+ function known(ctx,g){let t=ctx.once.get(g);if(!t){const from=new Map();g.edges.forEach(e=>{const l=from.get(e.to);l?l.push(e.from):from.set(e.to,[e.from]);});ctx.once.set(g,t={from,loop:new Map(),done:new Map(),count:new Map()});}return t;}
+ /* does the picture come back to this part? Only then it matters which way it came */
+ function loops(t,id){let v=t.loop.get(id);if(v===undefined){const s=new Set(),todo=[id];while(todo.length&&!s.has(id))for(const k of t.from.get(todo.pop())||[])if(!s.has(k)){s.add(k);todo.push(k);}t.loop.set(id,v=s.has(id));}return v;}
  async function visit(g,id,ctx,seen,depth){
   const n=g.nodes.find(x=>x.id===id);if(n.type==='in')return ctx.source(n,ctx.frame||0);
   if(seen.includes(id)){if(depth>=2)return ctx.source(g.nodes.find(x=>x.type==='in'),ctx.frame||0);seen=[];depth++;}
   seen=[...seen,id];
+  const t=known(ctx,g),f0=ctx.frame||0,at=id+'/'+f0+'/'+depth+'/'+(loops(t,id)?seen.join():''),was=t.done.get(at);if(was&&(!ctx.stages||ctx.stages[id])){const pkt=recall(was);if(pkt)return {key:was,pkt};}
+  /* no camera comes near this. A file made to block the app does */
+  const c=(t.count.get(f0)||0)+1;if(c>2000+4*g.nodes.length)throw new Bad('tangle','The cables run in too many loops.',id);t.count.set(f0,c);
   const A=await feed(g,n,0,ctx,seen,depth);if(n.type==='out')return A;
   let B=null;const side=edgeTo(g,id,1),m=n.p.b&&ctx.media&&ctx.media(n.p.b);
   if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;const f=(ctx.frame||0)%(m.frames||1);B={key:'b'+n.p.b+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
   const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='sensor'&&n.p.fps||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
   const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
   let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
-  if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};
+  if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};t.done.set(at,key);
   return {key,pkt};
  }
  async function feed(g,n,port,ctx,seen,depth){
@@ -76,7 +84,7 @@ const Engine=(function(){
    case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:lv.write},seed:now},by);return f;}
    case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
    case 'video':return ctx.frames>1?film(g,n,A,ctx,seen,depth):video(n,A,B,cell,wires);
-   case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const [i,s]=c.port.split('.');return [{...c,to:i,port:s}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}
+   case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const i=c.port.indexOf('.');return i<0?[]:[{...c,to:c.port.slice(0,i),port:c.port.slice(i+1)}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}
    case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,d,same(b)));}
    case 'feedback':return each(rgb(),x=>F.feedback(x,d));
    case 'hex':return each(A.pkt,x=>F.hex(x,q));
@@ -127,7 +135,7 @@ const Engine=(function(){
   return acc;}
 
  /* {ok, rgb: the finished picture, out: the same as it left the last part, perhaps still a file}, or what went wrong */
- async function run(g,ctx){let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}
+ async function run(g,ctx){ctx={...ctx,once:new Map()};let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}
   catch(e){if(e.stopped)throw e;const r={ok:false,kind:e instanceof Bad?e.kind:'error',msg:String(e.message||e),node:e.node,out};
    /* a file nobody can read any more: last is the same picture as it was before, at the last part where it could be read */
    if(r.kind==='decode'){let id=g.nodes.find(n=>n.type==='out').id;for(let i=0;i<200&&!r.last;i++){const f=edgeTo(g,id,0);if(!f)break;id=f.from;try{const v=await visit(g,id,ctx,[],0);if(!r.out&&v.pkt.kind==='file')r.out=v.pkt;r.last=pixels(v,id);}catch(x){if(x.stopped)throw x;}if(g.nodes.find(n=>n.id===id).type==='in')break;}}
