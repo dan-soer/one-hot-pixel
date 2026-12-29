@@ -18,15 +18,18 @@ function damage(A,B,c){if(A.width!==B.width||A.height!==B.height)A=Bytes.resize(
  for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k++){let best=-1,at=0;for(let v=0;v<c;v++){let i=(y*c+v)*row+x*c*3;for(let u=0;u<c;u++,i+=3){const e=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);if(e>best){best=e;at=i;}}}d[k]=best;if(best)any++;o[k*3]=b[at];o[k*3+1]=b[at+1];o[k*3+2]=b[at+2];}
  return {width:w,height:h,bytes:o,d,any};}
 function image(p){const n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4),q=new Uint32Array(d.buffer);for(let i=0,k=0;i<n;i++,k+=3)q[i]=a[k]|a[k+1]<<8|a[k+2]<<16|0xff000000;return new ImageData(d,p.width,p.height);}
+/* the damage alone, in the full size: the same cells as in the Damage view, with every pixel of the picture in them. The rest is see-through */
+function cut(A,B,c,T){const m=damage(A,B,c),w=B.width,h=B.height,b=B.bytes,o=new Uint8ClampedArray(w*h*4);let any=0;for(let y=0,k=0;y<h;y++){const r=Math.min(m.height-1,y/c|0)*m.width;for(let x=0;x<w;x++,k++)if(m.d[r+Math.min(m.width-1,x/c|0)]>T){any++;o[k*4]=b[k*3];o[k*4+1]=b[k*3+1];o[k*4+2]=b[k*3+2];o[k*4+3]=255;}}return {any,px:new ImageData(o,w,h)};}
 async function work(j){
  if(stopped.delete(j.id)){postMessage({id:j.id,stopped:true});return;}
  try{const L=j.look||{},st=L.nodes?{}:null,c=ctx(j,st),r=await Engine.run(j.s,c),o={id:j.id,ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,cell:c.cell},give=new Set();
   /* a frame of a clip that can't be read any more: the one before it stays. While it plays the window does that itself */
-  if(!r.ok&&r.kind==='decode'&&c.frames>1&&!j.play&&j.how!=='rgb')for(let k=c.frame-1;k>=0&&k>=c.frame-(c.short?6:240);k--){await c.pause();const q=await Engine.run({...j.s,frame:k},{...c,frame:k,stages:null});if(q.ok){r.last=q.rgb;o.held=k;break;}}
+  if(!r.ok&&r.kind==='decode'&&c.frames>1&&!j.play&&!/rgb/.test(j.how))for(let k=c.frame-1;k>=0&&k>=c.frame-(c.short?6:240);k--){await c.pause();const q=await Engine.run({...j.s,frame:k},{...c,frame:k,stages:null});if(q.ok){r.last=q.rgb;o.held=k;break;}}
   const seen=r.ok?r.rgb:r.last;
   if(j.how==='rgb'){if(seen){o.raw=seen.bytes.slice();o.w=seen.width;o.h=seen.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   /* the bytes as they leave the camera. A large file is stored in tiles, which only this app understands, so it is written again in one piece */
   if(j.how==='raw'){let q=r.out;if(q&&q.tile>1){const f=await Engine.run(j.s,{...c,flat:true,stages:null});q=f.out;}if(q){o.raw=q.bytes.slice();o.file=q.kind==='file';o.w=q.width;o.h=q.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
+  if(j.how==='cut'||j.how==='cutrgb'){const s=st[L.damage],B=s?Engine.toRGB(s.after):seen;if(B){const q=cut(s?Engine.toRGB(s.before):(await c.source(null,o.held??c.frame)).pkt,B,c.cell,L.above);o.any=q.any;o.w=B.width;o.h=B.height;if(j.how==='cutrgb')o.raw=q.px.data;else{const v=new OffscreenCanvas(o.w,o.h);v.getContext('2d').putImageData(q.px,0,0);o.blob=await v.convertToBlob({type:'image/png'});}}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   if(seen&&j.how==='png'){const v=new OffscreenCanvas(seen.width,seen.height);v.getContext('2d').putImageData(image(seen),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
   /* the window gets copies that change hands, so nothing is copied over there */
   const sent=new Map(),lend=p=>{if(!p)return p;let q=sent.get(p.bytes);if(!q){q=p.bytes.slice();sent.set(p.bytes,q);give.add(q.buffer);}return {...p,bytes:q};};

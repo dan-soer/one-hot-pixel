@@ -482,7 +482,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             let s = q["step"] as? [Int] ?? [1, 25], w = q["w"] as? Int ?? 0, h = q["h"] as? Int ?? 0
             chooseTarget(q["name"] as? String ?? "databand.mp4") { r in
                 guard let r = r as? [String: String], let id = r["id"], let u = self.writable.removeValue(forKey: id) else { reply(NSNull(), nil); return }
-                do { self.movies[id] = try Movie(u, w, h, CMTime(value: Int64(s[0]), timescale: Int32(s[1])), proRes: q["proRes"] as? Bool == true); reply(r, nil) }
+                do { self.movies[id] = try Movie(u, w, h, CMTime(value: Int64(s[0]), timescale: Int32(s[1])), proRes: q["proRes"] as? Bool == true, alpha: q["alpha"] as? Bool == true); reply(r, nil) }
                 catch { reply(nil, error.localizedDescription) }
             }
         case "movieDone":
@@ -604,8 +604,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         switch c {
         case "undo", "redo": return typing || page[c] as? Bool ?? false
         case "remove", "saveSelection": return !typing && page[c] as? Bool ?? false
-        case "exportFolder", "exportFolderRaw": return page["several"] as? Bool ?? false && page["exporting"] as? Bool != true
-        case "exportClip", "exportClipPro": return page["clip"] as? Bool ?? false && page["exporting"] as? Bool != true
+        case "exportFolder", "exportFolderRaw", "exportCutFolder": return page["several"] as? Bool ?? false && page["exporting"] as? Bool != true
+        case "exportClip", "exportClipPro", "exportCutClip": return page["clip"] as? Bool ?? false && page["exporting"] as? Bool != true
         case "play": return page["clip"] as? Bool ?? false
         case "prev", "next": return page["several"] as? Bool ?? false
         case "big", "about", "home", "tidy", "shutter", "hist", "vector", "wave":     // single keys belong to the text while you type
@@ -659,9 +659,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
             page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
             page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
-            page("Export Picture…", "export", "e"), page("Export Raw File…", "exportRaw", "E"),
-            page("Export Clip…", "exportClip", "E", [.command, .option]), page("Export Clip as ProRes…", "exportClipPro"),
-            page("Export Folder…", "exportFolder", "e", [.command, .option]), page("Export Folder as Raw Files…", "exportFolderRaw"), .separator(), sys("Close", "performClose:", "w")])
+            page("Export Picture…", "export", "e"), page("Export Damage…", "exportCut", "D"), page("Export Raw File…", "exportRaw", "E"),
+            page("Export Clip…", "exportClip", "E", [.command, .option]), page("Export Clip as ProRes…", "exportClipPro"), page("Export Damage as Clip…", "exportCutClip"),
+            page("Export Folder…", "exportFolder", "e", [.command, .option]), page("Export Damage of Folder…", "exportCutFolder"), page("Export Folder as Raw Files…", "exportFolderRaw"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
         let sizes = NSMenu(title: "Sensor Size"), sensor = NSMenuItem(title: "Sensor Size", action: nil, keyEquivalent: ""); sensor.submenu = sizes

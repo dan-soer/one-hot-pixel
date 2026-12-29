@@ -16,5 +16,5 @@ files() { export DB_SUPPORT=$out/files1/support; one files1; b=$(grep '^CRASH' "
   # the window closed by itself: the project has to be there, and nothing may be left to bring back
   [[ -s $out/files3/001_dusk.databand && ! -e $DB_SUPPORT/Recovery/work.json ]] && ! grep -q FAIL "$out/files3/log.txt" || echo "FAIL  Save while closing" > "$out/files3/log.txt"; }
 again() { export DB_SUPPORT=$out/files4/support DB_ANSWER=drop; one files4; touch "$DB_SUPPORT/tried"; one files5; }
-files & again & one ui & one controls & one look & one dials & one mac & one devices & one engine "$out/in/photo.jpg" & one series "$out/in/Mixed" & one film & one film2 & one rewire & one keys & wait
-cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,files1,files2,files3,files4,files5}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,files1,files2,files3,files4,files5}/log.txt | grep -c 'ALL PASSED') == 17 ]]
+files & again & one ui & one controls & one look & one dials & one mac & one devices & one engine "$out/in/photo.jpg" & one series "$out/in/Mixed" & one film & one film2 & one rewire & one keys & one cut "$out/in/photo.jpg" & wait
+cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,cut,files1,files2,files3,files4,files5}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,cut,files1,files2,files3,files4,files5}/log.txt | grep -c 'ALL PASSED') == 18 ]]

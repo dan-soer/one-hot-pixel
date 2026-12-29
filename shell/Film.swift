@@ -90,17 +90,17 @@ final class FilmReader {
 
 /// A clip that is being written. It grows beside its place and only takes it when it is complete
 final class Movie {
-    private let target: URL, dir: URL, file: URL, w: Int, h: Int, step: CMTime
+    private let target: URL, dir: URL, file: URL, w: Int, h: Int, step: CMTime, alpha: Bool
     private let writer: AVAssetWriter, input: AVAssetWriterInput, frames: AVAssetWriterInputPixelBufferAdaptor
     private var n: Int64 = 0, last: CVPixelBuffer?
 
-    init(_ target: URL, _ w: Int, _ h: Int, _ step: CMTime, proRes: Bool) throws {
-        self.target = target; self.w = w; self.h = h; self.step = step
+    init(_ target: URL, _ w: Int, _ h: Int, _ step: CMTime, proRes: Bool, alpha: Bool) throws {
+        self.alpha = alpha; self.target = target; self.w = w; self.h = h; self.step = step
         dir = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
         file = dir.appendingPathComponent(target.lastPathComponent)
         // films have even measures, an odd row or column falls away
         let W = w & ~1, H = h & ~1
-        var s: [String: Any] = [AVVideoCodecKey: proRes ? AVVideoCodecType.proRes422 : .h264, AVVideoWidthKey: W, AVVideoHeightKey: H,
+        var s: [String: Any] = [AVVideoCodecKey: alpha ? AVVideoCodecType.proRes4444 : proRes ? .proRes422 : .h264, AVVideoWidthKey: W, AVVideoHeightKey: H,
             AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]]
         // broken pictures are full of hard edges and noise, so they get far more room than usual
         if !proRes { s[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: Int(min(2e8, max(4e6, Double(W * H) / step.seconds * 0.35))), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel] }
@@ -117,15 +117,17 @@ final class Movie {
     /// no bytes: the frame before stays
     func add(_ d: Data) throws {
         if !d.isEmpty {
-            guard d.count == w * h * 3, let pool = frames.pixelBufferPool else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+            guard d.count == w * h * (alpha ? 4 : 3), let pool = frames.pixelBufferPool else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
             var made: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
             guard let p = made else { throw CocoaError(.fileWriteUnknown) }
             CVPixelBufferLockBaseAddress(p, []); defer { CVPixelBufferUnlockBaseAddress(p, []) }
             d.withUnsafeBytes { b in
-                var from = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: b.baseAddress!), height: UInt(h & ~1), width: UInt(w & ~1), rowBytes: w * 3)
+                var from = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: b.baseAddress!), height: UInt(h & ~1), width: UInt(w & ~1), rowBytes: w * (alpha ? 4 : 3))
                 var to = vImage_Buffer(data: CVPixelBufferGetBaseAddress(p)!, height: UInt(h & ~1), width: UInt(w & ~1), rowBytes: CVPixelBufferGetBytesPerRow(p))
-                _ = vImageConvert_RGB888toBGRA8888(&from, nil, 255, &to, false, UInt32(kvImageNoFlags))
+                // what is transparent is black as well, so it makes no difference whether alpha is multiplied in
+                if alpha { _ = vImagePermuteChannels_ARGB8888(&from, &to, [2, 1, 0, 3], UInt32(kvImageNoFlags)) }
+                else { _ = vImageConvert_RGB888toBGRA8888(&from, nil, 255, &to, false, UInt32(kvImageNoFlags)) }
             }
             last = p
         }

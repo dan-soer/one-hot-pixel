@@ -34,7 +34,7 @@ Tab goes over the parts, the open drawer, the buttons of the bar and, inside a p
 
 ## Exporting
 
-`Export Picture` writes what you see as PNG. `Export Raw File` writes the bytes as they leave the camera: a damaged JPEG if the last part is a memory part, otherwise plain RGB pixels with the measures in the name. `Export Folder` sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
+`Export Picture` writes what you see as PNG. `Export Damage` writes only what the Damage view shows at its threshold, everything else transparent; for a clip as ProRes 4444, and for a whole folder too. The threshold counts per cell of a large picture, as in the view, so the file has the same shapes. `Export Raw File` writes the bytes as they leave the camera: a damaged JPEG if the last part is a memory part, otherwise plain RGB pixels with the measures in the name. `Export Folder` sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
 
 Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size. The exported raw file is written in one piece so other programs can open it, and its stripes land in other places. Other programs also give up on damage earlier than our own reader.
 
