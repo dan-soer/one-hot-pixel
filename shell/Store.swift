@@ -16,7 +16,10 @@ final class Store {
         let e = ProcessInfo.processInfo.environment
         home = e["DB_SUPPORT"].map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: e["DB_OUT"] ?? NSTemporaryDirectory()).appendingPathComponent("support")
         #else
-        home = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(appName)
+        // whoever used the app under its first name has devices and unsaved work there, and that work names its files by
+        // their full path. So the folder stays where it is
+        let all = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], before = all.appendingPathComponent("databand2001.00")
+        home = fm.fileExists(atPath: before.path) ? before : all.appendingPathComponent(appName)
         #endif
     }
 

@@ -39,7 +39,7 @@ fromMac('saveSelection',{});await wait(100);ok(!$('modal').hidden,'Save Selectio
 await fromMac('open',{});await idle();await wait(300);await idle();{const l=Folder.list.map(k=>k.name.normalize('NFC'));ok(l.length===4&&l.join()==='b 2.jpg,b 10.png,single.png,ü.heic','opens a folder and files, sorted by number',l.join());ok($('pic').width===1000,'the first one is in the camera',$('pic').width);ok(DB.side==='folder','the folder shows itself');await shot('folder');}
 {DB.setAlt(false);const f=()=>curMedia().name;await key('\uF701',{code:125,alt:true});ok(f()==='b 10.png','⌥↓ goes on by one picture',f());await key('\uF700',{code:126,alt:true});ok(f()==='b 2.jpg','⌥↑ goes back by one',f());const u=DB.undoN;ok(u===DB.undoN,'');}
 {const l=Folder.list;await Mac.send({do:'finder'});for(let i=0;i<60&&Folder.list===l;i++)await wait(50);await idle();ok(Folder.list!==l&&Folder.list.length===4&&result.ok,'opens files handed over by Finder');}
-fromMac('export',{});for(let i=0;i<60&&!/^Saved/.test($('toast').textContent);i++)await wait(50);ok(/^Saved b 2_databand/.test($('toast').textContent),'export writes a PNG',$('toast').textContent);
+fromMac('export',{});for(let i=0;i<60&&!/^Saved/.test($('toast').textContent);i++)await wait(50);ok(/^Saved b 2_ohp/.test($('toast').textContent),'export writes a PNG',$('toast').textContent);
 {const a=await fetch('/../../Info.plist').then(r=>r.status,()=>0),q=await fetch('/%2e%2e/%2e%2e/Info.plist').then(r=>r.status,()=>0);ok(a!==200&&q!==200,'page cannot read files nobody opened',a+' '+q);}
 {const r=await fetch('https://example.com/').then(()=>1,()=>0);ok(!r,'no network');errs.splice(0,errs.length,...errs.filter(e=>!/example\.com/.test(e)));}
 await done();

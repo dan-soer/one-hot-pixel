@@ -1,4 +1,4 @@
-// The Mac side of databand2001.00: window, menus, dialogs and files.
+// The Mac side of One Hot Pixel: window, menus, dialogs and files.
 // The interface in ui/ is served from the private address databand://app/ and
 // talks to this file through one message handler. Nothing here touches the network.
 import AVFoundation
@@ -6,7 +6,9 @@ import Cocoa
 import UniformTypeIdentifiers
 import WebKit
 
-let appName = "databand2001.00"
+let appName = "One Hot Pixel"
+/// .databand is what projects were called before the app got its name
+let projectEndings = ["ohp", "databand"]
 
 final class BenchView: WKWebView {
     /// After the fingers lift, a scroll glides on. Right for the bench, wrong for a dial, so the page can stop it.
@@ -15,7 +17,7 @@ final class BenchView: WKWebView {
     var dropped: (([URL]) -> Void)?
     override func performDragOperation(_ i: NSDraggingInfo) -> Bool {
         let l = (i.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        if let dropped, l.contains(where: { $0.pathExtension.lowercased() == "databand" || Host.isFilm($0) }) { draggingExited(i); dropped(l); return true }
+        if let dropped, l.contains(where: { projectEndings.contains($0.pathExtension.lowercased()) || Host.isFilm($0) }) { draggingExited(i); dropped(l); return true }
         return super.performDragOperation(i)
     }
     override func scrollWheel(with e: NSEvent) {
@@ -62,18 +64,19 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
         #if TESTING
-        let split = 0.0, look = "dark", ink = "black", creator = "''"
+        let split = 0.0, look = "dark", ink = "black", creator = "''", glass = ""
         #else
         let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
         let look = UserDefaults.standard.string(forKey: "Look") ?? "auto"   // auto follows the Mac
         let name = UserDefaults.standard.string(forKey: "Creator") ?? ""   // who signs the devices
         let creator = (try? JSONEncoder().encode(name)).flatMap { String(data: $0, encoding: .utf8) } ?? "''"
         let ink = UserDefaults.standard.string(forKey: "Ink") == "blue" ? "blue" : "black"
+        let glass = ["left", "right"].filter((UserDefaults.standard.string(forKey: "Glass") ?? "").components(separatedBy: " ").contains).joined(separator: " ")
         #endif
         dress(look)
         let theme = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)';window.startCreator=\(creator)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)';window.startGlass='\(glass)';window.startPlain=\(plain);window.startCreator=\(creator)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
         config.preferences.isElementFullscreenEnabled = true
@@ -82,7 +85,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         web.dropped = { [weak self] in self?.hand($0) }
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = false
-        web.underPageBackgroundColor = theme == "light" ? .white : .black
+        paper = theme == "light" ? .white : .black
+        web.underPageBackgroundColor = paper
         #if TESTING
         let Window = TestWindow.self
         web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
@@ -93,7 +97,15 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                              backing: .buffered, defer: false)
         window.title = appName
         window.contentMinSize = NSSize(width: 960, height: 600)
-        window.contentView = web
+        let whole = NSView(frame: frame)
+        for v in [pane, web!] { v.frame = whole.bounds; v.autoresizingMask = [.width, .height]; whole.addSubview(v) }
+        pane.material = .hudWindow; pane.blendingMode = .behindWindow; pane.state = .active; pane.isHidden = true
+        window.contentView = whole
+        if !glass.isEmpty, !plain { clear(true) }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.ready else { return }
+            self.call("plain", ["on": self.plain])
+        }
         window.delegate = self
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
@@ -152,6 +164,17 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         #endif
     }
 
+    /// The blurred desktop behind the page. It lies under the whole window; what is not glass covers it.
+    /// The window itself stays an ordinary one, so its title bar is as solid as ever
+    private let pane = NSVisualEffectView()
+    private var paper: NSColor = .black
+    private var plain: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    func clear(_ on: Bool) {
+        guard pane.isHidden == on else { return }
+        pane.isHidden = !on
+        web.setValue(!on, forKey: "drawsBackground")
+        web.underPageBackgroundColor = on ? .clear : paper
+    }
     /// nil lets the window follow the Mac
     func dress(_ look: String) {
         let a = look == "light" ? NSAppearance(named: .aqua) : look == "dark" ? NSAppearance(named: .darkAqua) : nil
@@ -207,7 +230,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             for f in files {
                 let id = UUID().uuidString
                 readable[id] = f
-                if f.pathExtension.lowercased() == "databand" {
+                if projectEndings.contains(f.pathExtension.lowercased()) {
                     opened[id] = try? FileHandle(forReadingFrom: f)
                     projects[id] = (f, try? f.bookmarkData())
                 }
@@ -236,7 +259,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             p.canChooseDirectories = true
         } else {
             p.message = "Open pictures, a folder of pictures, a film clip, a project or a device"
-            p.allowedContentTypes = [.image, .movie] + ["databand", "dbdevice"].compactMap { UTType(filenameExtension: $0) }
+            p.allowedContentTypes = [.image, .movie] + (projectEndings + ["dbdevice"]).compactMap { UTType(filenameExtension: $0) }
             p.canChooseDirectories = true
             p.allowsMultipleSelection = true
         }
@@ -258,7 +281,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             let id = UUID().uuidString
             self.writable[id] = u
             var r = ["id": id, "name": u.lastPathComponent]
-            if u.pathExtension.lowercased() == "databand" {
+            if projectEndings.contains(u.pathExtension.lowercased()) {
                 let doc = project ?? UUID().uuidString
                 self.saving[id] = doc; r["doc"] = doc
             }
@@ -464,7 +487,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         guard m.frameInfo.isMainFrame, let q = m.body as? [String: Any], let what = q["do"] as? String else { reply(nil, "Unknown message"); return }
         switch what {
         case "open": chooseFiles(q["kind"] as? String ?? "") { reply($0, nil) }
-        case "save": chooseTarget(q["name"] as? String ?? "databand", project: q["project"] as? String) { reply($0, nil) }
+        case "save": chooseTarget(q["name"] as? String ?? "Project.ohp", project: q["project"] as? String) { reply($0, nil) }
         case "film": film(q["id"] as? String ?? "") { reply($0, nil) }
         case "cuts":
             guard let f = films[q["id"] as? String ?? ""] else { reply([Int](), nil); return }
@@ -480,7 +503,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             }
         case "saveMovie":
             let s = q["step"] as? [Int] ?? [1, 25], w = q["w"] as? Int ?? 0, h = q["h"] as? Int ?? 0
-            chooseTarget(q["name"] as? String ?? "databand.mp4") { r in
+            chooseTarget(q["name"] as? String ?? "Clip.mp4") { r in
                 guard let r = r as? [String: String], let id = r["id"], let u = self.writable.removeValue(forKey: id) else { reply(NSNull(), nil); return }
                 do { self.movies[id] = try Movie(u, w, h, CMTime(value: Int64(s[0]), timescale: Int32(s[1])), proRes: q["proRes"] as? Bool == true, alpha: q["alpha"] as? Bool == true); reply(r, nil) }
                 catch { reply(nil, error.localizedDescription) }
@@ -488,7 +511,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         case "movieDone":
             guard let m = movies.removeValue(forKey: q["id"] as? String ?? "") else { reply(nil, nil); return }
             m.finish(q["keep"] as? Bool == true) { reply($0 ?? NSNull(), nil) }
-        case "saveFolder": newFolder(q["name"] as? String ?? "databand") { reply($0, nil) }
+        case "saveFolder": newFolder(q["name"] as? String ?? "Pictures") { reply($0, nil) }
         case "folderDone":                             // an export that wrote nothing leaves no empty folder
             if let id = q["id"] as? String, let u = folders.removeValue(forKey: id),
                (try? FileManager.default.contentsOfDirectory(atPath: u.path))?.isEmpty == true { try? FileManager.default.removeItem(at: u) }
@@ -514,14 +537,17 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page = q
             window.isDocumentEdited = q["edited"] as? Bool == true
             if let t = q["theme"] as? String {
-                web.underPageBackgroundColor = t == "light" ? .white : .black
+                paper = t == "light" ? .white : .black
+                if pane.isHidden { web.underPageBackgroundColor = paper }
             }
             if let l = q["look"] as? String { dress(l) }
+            clear(q["clear"] as? Bool ?? false)
             if let t = q["title"] as? String { window.title = "\(t) — \(appName)" }
             #if !TESTING
             if let l = q["look"] as? String { UserDefaults.standard.set(l, forKey: "Look") }
             if let c = q["creator"] as? String { UserDefaults.standard.set(c, forKey: "Creator") }
             if let i = q["ink"] as? String { UserDefaults.standard.set(i, forKey: "Ink") }
+            if let g = q["glass"] as? String { UserDefaults.standard.set(g, forKey: "Glass") }
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
             reply(nil, nil)
@@ -614,6 +640,10 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
         case "mp1", "mp3", "mp6", "mp12", "mp24": i.state = page["mp"] as? String == c ? .on : .off; return true
         case "black", "blue": i.state = page["ink"] as? String == c ? .on : .off; return true
+        case "glassLeft", "glassRight":
+            i.state = (page["glass"] as? String ?? "").contains(c == "glassLeft" ? "left" : "right") ? .on : .off
+            i.toolTip = plain ? "Reduce transparency is on in System Settings, so nothing shows through." : nil
+            return !plain
         case "tree", "folder": i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off; return true
         case "image", "compare", "damage", "relief", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
         default: return true
@@ -672,7 +702,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),
             page("Histogram", "hist", "g", []), page("Vectorscope", "vector", "v", []), page("Audio Wave", "wave", "a", []), .separator(),
             page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), page("Play or Pause", "play"), .separator(),
-            page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(),
+            page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(), page("Glass Workbench", "glassLeft"), page("Glass Digital Side", "glassRight"), .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
         NSApp.helpMenu = menu("Help", [page("How It Works", "about", "?", []), page("Manual", "manual")])

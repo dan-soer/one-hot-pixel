@@ -17,10 +17,10 @@ await fromMac('open',{});await idle();await wait(300);await full();ok(!edited(),
 DB.openPart(at('adc').id);await idle();at('adc').p.z={gain:2,codes:1};at('adc').p.live={noise:1};DB.done();await idle();DB.leave();await full();
 ok(edited()&&await kept(),'work in progress is kept at once');
 at('clock').p.d.frequency=133;DB.done();await full();const p1=pix(),j1=DB.J,v1=n();
-fromMac('save',{});ok(await said(/^Saved b 2\.databand\./),'Save writes a project named after the picture',$('toast').textContent);ok(await there('b 2.databand')&&!edited()&&Project.title()==='b 2','it is there and nothing is left to save');ok(DB.J===j1&&n()===v1,'saving changes nothing on the bench');
+fromMac('save',{});ok(await said(/^Saved b 2\.ohp\./),'Save writes a project named after the picture',$('toast').textContent);ok(await there('b 2.ohp')&&!edited()&&Project.title()==='b 2','it is there and nothing is left to save');ok(DB.J===j1&&n()===v1,'saving changes nothing on the bench');
 await wait(300);ok(Project.kept===null,'the safety copy is gone');
 /* flipping belongs to a saved project; saving again asks nothing and follows the file when it is renamed */
-$('toast').textContent='';await Mac.send({do:'move',name:'b 2.databand',to:'Night.databand'});await key('\uF701',{code:125,alt:true});await full();ok(edited(),'another picture in the camera is a change');await key('s',{cmd:true,code:1});ok(await said(/^Saved Night\.databand/)&&!await there('b 2.databand')&&!edited(),'⌘S again: no question, and a renamed file is found',$('toast').textContent);
+$('toast').textContent='';await Mac.send({do:'move',name:'b 2.ohp',to:'Night.databand'});await key('\uF701',{code:125,alt:true});await full();ok(edited(),'another picture in the camera is a change');await key('s',{cmd:true,code:1});ok(await said(/^Saved Night\.databand/)&&!await there('b 2.ohp')&&!edited(),'⌘S again: no question, and a renamed file is found',$('toast').textContent);
 const p2=pix(),j2=DB.J;
 /* new, and back */
 fromMac('new',{});await wait(400);await full();ok(S.file===Folder.list[0].id&&Folder.list.length===5&&n()===1&&!edited()&&!DB.undoN&&!Project.title()&&result.ok,'New Project gives the camera from the start',[Folder.list.length,n(),DB.undoN].join());
