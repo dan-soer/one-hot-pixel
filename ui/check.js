@@ -10,11 +10,13 @@ const Check=(function(){
  const pick=(o,rules)=>{const r={};for(const k of Object.keys(o)){const f=Object.prototype.hasOwnProperty.call(rules,k)&&rules[k];if(!f)continue;const v=f(o[k]);if(v!==null&&v!==undefined)r[k]=v;}return r;};
  const plus=(o,d)=>{const r={...o};for(const k in d)if(!(k in r))r[k]=d[k];return r;};
  const steps=o=>{if(!obj(o))return null;const r={};for(const k of Object.keys(o).slice(0,40))if(/^[a-z]{1,16}$/i.test(k)){const v=int(+o[k],0,5);if(v!==null)r[k]=v;}return r;};
- const MARK=/^(scratch|leak)$/,CELL=/^(bad|wear|erase|flip)$/,seed=v=>int(v,-2147483648,4294967295);
- const marks=type=>a=>some(a,m=>{if(!obj(m)||!(type==='flash'?CELL:MARK).test(m.k))return null;const r=pick(m,{k:v=>v,x:v=>num(v,0,1),y:v=>num(v,0,1),seed,hot:v=>num(v,0,1),pts:v=>some(v,q=>Array.isArray(q)&&num(q[0],-1,2)!==null&&num(q[1],-1,2)!==null?[num(q[0],-1,2),num(q[1],-1,2)]:null,20000)});
+ const MARK=/^(scratch|leak)$/,CELL=/^(bad|wear|erase|leak|flip)$/,seed=v=>int(v,-2147483648,4294967295);
+ /* the hand can't draw further than this in one go, see paintMove in app.js. The engine takes a step every half pixel, so a longer way would fill the memory */
+ const FAR=100,short=l=>{let d=0;for(let i=1;i<l.length;i++){d+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(d>FAR)return l.slice(0,i);}return l;};
+ const marks=type=>a=>some(a,m=>{if(!obj(m)||!(type==='flash'?CELL:MARK).test(m.k))return null;const r=pick(m,{k:v=>v==='flip'?'leak':v/* its first name */,x:v=>num(v,0,1),y:v=>num(v,0,1),seed,hot:v=>num(v,0,1),pts:v=>some(v,q=>Array.isArray(q)&&num(q[0],-1,2)!==null&&num(q[1],-1,2)!==null?[num(q[0],-1,2),num(q[1],-1,2)]:null,20000)});if(r.pts)r.pts=short(r.pts);
   if(type==='flash')return r.x===undefined?null:r;return r.pts&&r.pts.length?r:null;},5000);
  const lines=v=>int(v,0,7);
- function dials(type){const P=PARTS[type],R={};(P.dials||[]).forEach(k=>R[k[0]]=v=>num(v,k[2],k[3]));if(P.sel)R[P.sel[0]]=v=>int(v,0,P.sel[1].length);return R;}
+ function dials(type){const P=PARTS[type],R={};(P.dials||[]).forEach(k=>R[k[0]]=v=>num(v,k[2],k[3]));if(P.sel)R[P.sel[0]]=v=>int(v,0,P.sel[1].length-1);return R;}
  /* media: turns what stands for a picture in the file into the id it has here, or null */
  function settings(type,p,media){const P=PARTS[type],R={seed,b:v=>media(v),z:steps,live:steps,d:v=>obj(v)?pick(v,dials(type)):null,
    marks:marks(type),wires:v=>obj(v)&&Array.isArray(v.routes)&&Array.isArray(v.cut)?{routes:[0,1,2,3].map(i=>int(v.routes[i],0,9)??[0,1,2,4][i]),cut:[0,1,2,3].map(i=>int(v.cut[i],0,2)??0)}:null,
@@ -22,13 +24,13 @@ const Check=(function(){
    loose:v=>some(v,lines,64),drop:v=>some(v,q=>int(q,0,1e7),9999),
    links:v=>some(v,l=>obj(l)&&/^(link|jump|cross|end|loop)$/.test(l.k)&&num(l.x,0,.9999)!==null&&(l.k==='end'||num(l.to,0,.9999)!==null)?pick(l,{k:q=>q,x:q=>num(q,0,.9999),to:q=>num(q,0,.9999)}):null,2000),
    patches:v=>some(v,l=>obj(l)&&num(l.x,0,.99999)!==null&&int(l.v,0,255)!==null?pick(l,{x:q=>num(q,0,.99999),v:q=>int(q,0,255),n:q=>int(q,1,1e6)}):null,2000),
-   quant:v=>list(v,64).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
+   quant:v=>list(v,128).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
   if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;}
   if(type==='sensor'){R.res=v=>int(v,8,30000);R.fps=v=>int(v,1,60);}
   if(P.g==='fx'||type==='waveform')R.order=v=>v==='planar'?v:null;
   if(P.opts)R[P.opts[0]]=v=>P.opts[1].includes(v)?v:null;
-  const r=pick(p,R);if(P.dials){r.d=r.d||{};P.dials.forEach(k=>{if(r.d[k[0]]===undefined)r.d[k[0]]=k[4];});}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
- const by=v=>text(v,28),note=v=>text(v,240),name=v=>text(v,40)||'Device',socks=v=>some(v,s=>Array.isArray(s)&&/^[a-z]\d{1,9}$/.test(s[0])&&/^[\w.]{1,40}$/.test(s[1])?[s[0],s[1]]:null,400);
+  const r=pick(p,R);if(P.dials){r.d=r.d||{};P.dials.forEach(k=>{if(r.d[k[0]]===undefined)r.d[k[0]]=k[4];});}if(P.sel){r.d=r.d||{};if(r.d[P.sel[0]]===undefined)r.d[P.sel[0]]=1;}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
+ const by=v=>text(v,28),note=v=>text(v,240),name=v=>text(v,40)||'Device',socks=v=>some(v,s=>Array.isArray(s)&&/^[a-z]\d{1,9}$/.test(s[0])&&/^[\w.]{1,120}$/.test(s[1])?[s[0],s[1]]:null,400);
  const based=v=>some(v,q=>obj(q)?{name:name(q.name),by:by(q.by)}:null,20);
  /* the input modulator existed for a day; its cable is joined again where it sat */
  const retired=o=>{const old=o.nodes.filter(n=>obj(n)&&n.type==='input').map(n=>n.id);if(!old.length)return o;let edges=o.edges.filter(obj).map(e=>({...e}));for(const i of old){const a=edges.find(e=>e.to===i);edges=edges.filter(e=>e!==a&&(a||e.from!==i));edges.forEach(e=>{if(e.from===i)e.from=a.from;});}
@@ -47,5 +49,5 @@ const Check=(function(){
  function state(s,media){if(!obj(s))bad();const q=parts(s,media,0,{n:0});
   return pick(plus(s,{file:null,exp:1,patch:[]}),{file:v=>media(v)??undefined,exp:v=>int(v,0,1e9)??1,nodes:()=>q.nodes,edges:()=>q.edges,patch:()=>q.patch,
    groups:v=>some(v,g=>{if(!obj(g))return null;const l=some(g.ids,i=>q.has.has(i)?i:null,1000);return l.length?pick(plus(g,{look:''}),{id,name,by,note,look:k=>Frank.from(k,text(g.name,40)),ids:()=>l,socks,based,at:k=>Array.isArray(k)?[num(k[0],-1e5,1e5)??0,num(k[1],-1e5,1e5)??0]:null}):null;},400)});}
- return {state,device,text,int};
+ return {state,device,text,int,FAR};
 })();

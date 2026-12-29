@@ -25,4 +25,4 @@ to read what it does. The whole manual is under Help > Manual.
 Your original files are never changed. The app does not connect to the internet.
 
 
-Created by zweihuehner and dan.soer, with the help of Claude.
+Created by faroschaefer and dan.soer, with the help of Claude.

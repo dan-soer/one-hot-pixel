@@ -58,4 +58,6 @@ The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless chan
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
-`ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.
+`ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. The licences of jpeg-js and of the encoder it builds on are in `ui/JPEG-LICENSE.txt`.
+
+The app itself never goes online. The coffee link in the window for saving a device opens in your browser, and only when you click it; its address is fixed in `shell/main.swift`.

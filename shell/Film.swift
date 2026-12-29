@@ -45,7 +45,7 @@ final class FilmReader {
     deinit { reader?.cancelReading() }
 
     private func start(_ f: Int) {
-        reader?.cancelReading(); reader = nil; out = nil; last = nil; ended = false
+        stop()
         let c = AVMutableVideoComposition(), i = AVMutableVideoCompositionInstruction(), l = AVMutableVideoCompositionLayerInstruction(assetTrack: film.track)
         // at full size nothing is resampled, a few pixels at the edge may fall away
         let b = film.box, dx = b.width - CGFloat(w), dy = b.height - CGFloat(h), full = dx >= 0 && dy >= 0 && dx < 16 && dy < 16
@@ -65,16 +65,35 @@ final class FilmReader {
         lock.lock(); defer { lock.unlock() }
         if let l = last, l.f == f || ended && f > l.f { return l.data }
         if reader == nil || last.map({ f < $0.f || f > $0.f + 40 }) ?? true { start(f) }
-        while let s = out?.copyNextSampleBuffer() {
+        if let d = read(f) { return d }
+        // reading broke off, which is not the end of the clip. A second try, then it is an error
+        if broken { start(f); if let d = read(f) { return d } }
+        if broken, f < film.frames - 12 { stop(); return nil }
+        if last == nil, f > 0 { let k = f; for back in [1, 3, 12] where last == nil { start(max(0, k - back)); while let s = next() { if let p = CMSampleBufferGetImageBuffer(s), let d = pixels(p) { last = (k, d) } } } }
+        ended = last != nil
+        return last?.data
+    }
+    private var broken: Bool { reader.map { $0.status == .failed || $0.status == .cancelled } ?? true }
+    private func stop() { reader?.cancelReading(); reader = nil; out = nil; last = nil; ended = false }
+    /// The next frame of the clip. On a damaged place the Mac can wait for ever, so after a while the reading is given up
+    private func next() -> CMSampleBuffer? {
+        guard let r = reader, let o = out else { return nil }
+        let late = DispatchWorkItem { r.cancelReading() }
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + FilmReader.patience, execute: late)
+        defer { late.cancel() }
+        return o.copyNextSampleBuffer()
+    }
+    static var patience = 8.0
+    /// goes on until this frame is there
+    private func read(_ f: Int) -> Data? {
+        while let s = next() {
             guard let p = CMSampleBufferGetImageBuffer(s) else { continue }
             let at = Int((CMSampleBufferGetPresentationTimeStamp(s).seconds / film.step.seconds).rounded())
             if at < f - 1 { continue }
             if let d = pixels(p) { last = (at, d) }
             if at >= f { return last?.data }
         }
-        if last == nil, f > 0 { let k = f; for back in [1, 3, 12] where last == nil { start(max(0, k - back)); while let s = out?.copyNextSampleBuffer() { if let p = CMSampleBufferGetImageBuffer(s), let d = pixels(p) { last = (k, d) } } } }
-        ended = true
-        return last?.data
+        return nil
     }
     private func pixels(_ p: CVPixelBuffer) -> Data? {
         CVPixelBufferLockBaseAddress(p, .readOnly); defer { CVPixelBufferUnlockBaseAddress(p, .readOnly) }

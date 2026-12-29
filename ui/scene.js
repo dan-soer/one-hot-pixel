@@ -35,7 +35,7 @@ const Scene=(function(){
    x.fillStyle='#4a2810';x.beginPath();x.arc(fx,fy,r*.24,0,7);x.fill();for(let k=0;k<22;k++){const a=k*2.4,q=r*.045*Math.sqrt(k);x.fillStyle=k%2?'#ffcf4a':'#8a4a18';x.fillRect(fx+Math.cos(a)*q,fy+Math.sin(a)*q,Math.max(1,r*.03),Math.max(1,r*.03));}}
  }
  const mk=(w,h)=>{if(typeof document==='undefined')return new OffscreenCanvas(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
- const draw=(w,h,...a)=>{const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(...a,0,0,w,h);return c;};
+ const draw=(w,h,...a)=>{const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';/* a sensor knows no transparency: what is see-through lies on white */x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(...a,0,0,w,h);return c;};
  function rgbOf(c){const w=c.width,h=c.height,o=new Uint8Array(w*h*3),x=c.getContext('2d');/* in strips, so a large picture is never there twice */for(let y=0,k=0;y<h;y+=512){const d=x.getImageData(0,y,w,Math.min(512,h-y)).data;for(let i=0;i<d.length;i+=4,k+=3){o[k]=d[i];o[k+1]=d[i+1];o[k+2]=d[i+2];}}return {kind:'rgb',bytes:o,width:w,height:h,order:'interleaved'};}
  /* A picture: W0 x H0 is its own size. The window and the previews work with base, a copy of at most 1600 pixels.
     Only the worker that computes the exact result opens the file again, in full size */
