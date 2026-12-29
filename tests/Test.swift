@@ -61,6 +61,8 @@ enum Test {
         case "answer": answer = q["text"] as! String
         case "close": DispatchQueue.main.async { w.performClose(nil) }
         case "crash": kill(getpid(), SIGKILL)
+        case "list": reply((try? FileManager.default.contentsOfDirectory(atPath: saveTo!.appendingPathComponent(q["name"] as! String).path))?.sorted(), nil); return true
+        case "peek": reply(h.describe([saveTo!.appendingPathComponent(q["name"] as! String)]), nil); return true
         case "exists": reply(FileManager.default.fileExists(atPath: saveTo!.appendingPathComponent(q["name"] as! String).path), nil); return true
         case "move": try? FileManager.default.moveItem(at: saveTo!.appendingPathComponent(q["name"] as! String), to: saveTo!.appendingPathComponent(q["to"] as! String))
         case "finder": h.application(NSApp, open: Test.files ?? [])

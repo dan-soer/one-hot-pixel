@@ -1,6 +1,6 @@
 /* Sends a picture through the parts on the bench: follows the cables, asks faults.js for each part, puts converters where the
    kind of data changes, and remembers what it has already worked out.
-   ctx: {source, media, stages, pause, exp, frame, fps, width, height, cell, unit}. cell: passes over a large picture, see bytes.js.
+   ctx: {source, media, stages, pause, exp, frame, fps, width, height, cell, unit}. flat: a file in one piece, for other programs, and not in tiles. cell: passes over a large picture, see bytes.js.
    unit: how large this picture is compared with one of the usual size, 1 unless it is a quick preview. */
 const Engine=(function(){
  const {hash:H,clamp,passes,thin,resize}=Bytes,F=Faults;
@@ -33,7 +33,7 @@ const Engine=(function(){
   let B=null;const side=edgeTo(g,id,1),m=n.p.b&&ctx.media&&ctx.media(n.p.b);
   if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;B={key:'b'+n.p.b+w+'x'+h,pkt:await m.at(w,h)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
   const sg=Sig.key(g,n.id),dev=n.type==='device',live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
-  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live?'f'+(ctx.frame||0):'')+'c'+(ctx.cell||1)+'u'+(ctx.unit||1));
+  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live?'f'+(ctx.frame||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
   let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
   if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};
   return {key,pkt};
@@ -49,10 +49,10 @@ const Engine=(function(){
  // ---------- parts
  const LIVE={clock:'clock',readout:'readout',residue:'residue'};
  async function apply(g,n,A,B,ctx,seen,depth){
-  const q=n.p,t=n.type,seed=q.seed|0,z=q.z||{},lv=q.live||{},d=q.d||{},cell=ctx.cell||1,unit=ctx.unit||1,wires=Sig.attach(g,n,ctx.frame||0,ctx.fps||12);
+  const q=n.p,t=n.type,seed=q.seed|0,z=q.z||{},lv=q.live||{},d=q.d||{},cell=ctx.cell||1,tile=ctx.flat?1:cell,unit=ctx.unit||1,wires=Sig.attach(g,n,ctx.frame||0,ctx.fps||12);
   /* a seed that is new with every exposure */
   const now=Math.floor(H(((ctx.exp||0)*7919+(ctx.frame||0)*104729+seed)|0)*2e9);
-  const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),cell),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
+  const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),tile),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
   switch(t){
    case 'sensor':{let p=rgb();const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
     p=each(p,x=>F.wires(x,{routes:w.routes,cut:w.cut.map(c=>c===1),wires,keep:keepT}));
@@ -65,9 +65,9 @@ const Engine=(function(){
     return each(A.pkt,x=>{const p=F.bus(x,s);return lines.length?F.flaky(p,{lines,seed:now}):p;});}
    case 'buffer':{const p=rgb(),b=B&&resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>{const o=b&&same(b);return F.buffer(F.buffer(x,{faults:z,seed,wires,keep:keepT},o),{faults:lv,seed:now},o);});}
    case 'processor':{const own=(q.quant||[]).some(v=>v!=null);return each(rgb(),x=>{const p=F.processor(x,{faults:z,matrix:q.matrix,seed,wires,keep:keepT});return own?Jpeg.decode(Jpeg.encode(p,88,q.quant)):p;});}
-   case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
-   case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:lv.write},seed:now},by);return f;}
-   case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),cell)));}
+   case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
+   case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:lv.write},seed:now},by);return f;}
+   case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
    case 'video':return video(n,A,B,cell,wires);
    case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const [i,s]=c.port.split('.');return [{...c,to:i,port:s}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,source:async()=>A},[],0)).pkt;}
    case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,d,same(b)));}
@@ -89,6 +89,9 @@ const Engine=(function(){
 
  /* {ok, rgb: the finished picture, out: the same as it left the last part, perhaps still a file}, or what went wrong */
  async function run(g,ctx){let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}
-  catch(e){if(e.stopped)throw e;return {ok:false,kind:e instanceof Bad?e.kind:'error',msg:String(e.message||e),node:e.node,out};}}
+  catch(e){if(e.stopped)throw e;const r={ok:false,kind:e instanceof Bad?e.kind:'error',msg:String(e.message||e),node:e.node,out};
+   /* a file nobody can read any more: last is the same picture as it was before, at the last part where it could be read */
+   if(r.kind==='decode'){let id=g.nodes.find(n=>n.type==='out').id;for(let i=0;i<200&&!r.last;i++){const f=edgeTo(g,id,0);if(!f)break;id=f.from;try{const v=await visit(g,id,ctx,[],0);if(!r.out&&v.pkt.kind==='file')r.out=v.pkt;r.last=pixels(v,id);}catch(x){if(x.stopped)throw x;}if(g.nodes.find(n=>n.id===id).type==='in')break;}}
+   return r;}}
  return {run,encode,toRGB,converter,edgeTo,RANK,memo,limit};
 })();

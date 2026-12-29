@@ -22,10 +22,13 @@ function image(p){const n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4
 async function work(j){
  if(stopped.delete(j.id)){postMessage({id:j.id,stopped:true});return;}
  try{const L=j.look||{},st=L.nodes?{}:null,c=ctx(j,st),r=await Engine.run(j.s,c),o={id:j.id,ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,cell:c.cell},give=new Set();
-  if(r.ok&&j.png){const v=new OffscreenCanvas(r.rgb.width,r.rgb.height);v.getContext('2d').putImageData(image(r.rgb),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
+  const seen=r.ok?r.rgb:r.last;
+  /* the bytes as they leave the camera. A large file is stored in tiles, which only this app understands, so it is written again in one piece */
+  if(j.raw){let q=r.out;if(q&&q.tile>1){const f=await Engine.run(j.s,{...c,flat:true,stages:null});q=f.out;}if(q){o.raw=q.bytes.slice();o.file=q.kind==='file';o.w=q.width;o.h=q.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
+  if(seen&&j.png){const v=new OffscreenCanvas(seen.width,seen.height);v.getContext('2d').putImageData(image(seen),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
   /* the window gets copies that change hands, so nothing is copied over there */
   const sent=new Map(),lend=p=>{if(!p)return p;let q=sent.get(p.bytes);if(!q){q=p.bytes.slice();sent.set(p.bytes,q);give.add(q.buffer);}return {...p,bytes:q};};
-  if(r.ok&&!L.same){o.image=await createImageBitmap(image(r.rgb));give.add(o.image);if(j.look)o.rgb=lend(r.rgb);}
+  if(seen&&!L.same){o.image=await createImageBitmap(image(seen));give.add(o.image);if(j.look)o.rgb=lend(seen);}
   if(j.look&&!L.same&&r.out&&r.out!==r.rgb)o.out=lend(r.out);
   if(st){o.stages={};for(const id of L.nodes)if(st[id])o.stages[id]={before:lend(st[id].before),after:lend(st[id].after)};}
   if(L.source)o.source=lend((await c.source()).pkt);

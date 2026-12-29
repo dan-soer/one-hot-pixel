@@ -45,6 +45,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     var pieces: [String: (file: FileHandle, url: URL)] = [:]   // files that are being written piece by piece
     var opened: [String: FileHandle] = [:] // projects stay open for reading, also when a newer version takes their place
     var projects: [String: (url: URL, mark: Data?)] = [:]      // where Save writes to
+    var folders: [String: URL] = [:]       // new folders an export writes into
     var saving: [String: String] = [:]     // place to write -> project
     let store = Store()
     var live = Set<ObjectIdentifier>()     // requests WebKit has not cancelled
@@ -117,8 +118,18 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
     private var closing = false, asking = false
     /// Something unsaved: the page asks, saves if wanted, and then the app closes after all
     func mayClose(_ then: @escaping () -> Void) -> Bool {
-        guard !closing, ready, page["edited"] as? Bool == true else { return true }
+        guard !closing, ready else { return true }
         if asking || window.attachedSheet != nil { return false }
+        #if !TESTING
+        if page["exporting"] as? Bool == true {
+            let a = NSAlert()
+            a.messageText = "Stop the export?"
+            a.informativeText = "A folder is still being exported. The pictures already written stay."
+            a.addButton(withTitle: "Keep Exporting"); a.addButton(withTitle: "Stop and Close")
+            if a.runModal() == .alertFirstButtonReturn { return false }
+        }
+        #endif
+        guard page["edited"] as? Bool == true else { return true }
         asking = true
         web.callAsyncJavaScript("return await Project.mayClose()", arguments: [:], in: nil, in: .page) { r in
             self.asking = false
@@ -176,7 +187,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                     opened[id] = try? FileHandle(forReadingFrom: f)
                     projects[id] = (f, try? f.bookmarkData())
                 }
-                out.append(["id": id, "name": f.lastPathComponent, "size": (try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0])
+                var e: [String: Any] = ["id": id, "name": f.lastPathComponent, "size": (try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0]
+                if f != u { e["dir"] = u.lastPathComponent }
+                out.append(e)
             }
         }
         return out
@@ -240,6 +253,29 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         }
     }
 
+    /// Asks where, and makes a new folder there. Nothing that exists is touched
+    func newFolder(_ name: String, _ done: @escaping (Any?) -> Void) {
+        let make = { (at: URL) in
+            let n = name.replacingOccurrences(of: "/", with: "-"), fm = FileManager.default
+            var u = at.appendingPathComponent(n), i = 2
+            while fm.fileExists(atPath: u.path) { u = at.appendingPathComponent("\(n) \(i)"); i += 1 }
+            do {
+                try fm.createDirectory(at: u, withIntermediateDirectories: false)
+                let id = UUID().uuidString
+                self.folders[id] = u
+                done(["id": id, "name": u.lastPathComponent])
+            } catch { self.failed(error.localizedDescription); done(NSNull()) }
+        }
+        #if TESTING
+        if let u = Test.saveTo { make(u); return }
+        #endif
+        let p = NSOpenPanel()
+        p.canChooseFiles = false; p.canChooseDirectories = true; p.canCreateDirectories = true
+        p.message = "Where should the new folder “\(name)” go?"
+        p.prompt = "Export"
+        p.beginSheetModal(for: window) { r in if r == .OK, let u = p.url { make(u) } else { done(NSNull()) } }
+    }
+
     // MARK: the private address
 
     func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
@@ -290,6 +326,19 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                     }
                     return (200, "text/plain", Data())
                 } catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
+            }
+            return
+        }
+        if parts.first == "into", parts.count == 3 {
+            let dir = folders[parts[1]], body = Host.body(of: req), name = parts[2].replacingOccurrences(of: "/", with: "-")
+            background(task, key) {
+                guard let dir, !name.hasPrefix(".") else { return (404, "text/plain", Data()) }
+                // two pictures can have the same name with a different ending
+                let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+                var u = dir.appendingPathComponent(name), i = 2
+                while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent("\(base) \(i).\(ext)"); i += 1 }
+                do { try body.write(to: u, options: .atomic); return (200, "text/plain; charset=utf-8", Data(u.lastPathComponent.utf8)) }
+                catch { return (500, "text/plain", Data(error.localizedDescription.utf8)) }
             }
             return
         }
@@ -373,6 +422,11 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         switch what {
         case "open": chooseFiles(q["kind"] as? String ?? "") { reply($0, nil) }
         case "save": chooseTarget(q["name"] as? String ?? "databand", project: q["project"] as? String) { reply($0, nil) }
+        case "saveFolder": newFolder(q["name"] as? String ?? "databand") { reply($0, nil) }
+        case "folderDone":                             // an export that wrote nothing leaves no empty folder
+            if let id = q["id"] as? String, let u = folders.removeValue(forKey: id),
+               (try? FileManager.default.contentsOfDirectory(atPath: u.path))?.isEmpty == true { try? FileManager.default.removeItem(at: u) }
+            reply(nil, nil)
         case "drop":                                   // a file that was begun and is not wanted any more
             if let id = q["id"] as? String {
                 writable[id] = nil; saving[id] = nil
@@ -484,6 +538,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         switch c {
         case "undo", "redo": return typing || page[c] as? Bool ?? false
         case "remove", "saveSelection": return !typing && page[c] as? Bool ?? false
+        case "exportFolder", "exportFolderRaw": return page["several"] as? Bool ?? false && page["exporting"] as? Bool != true
         case "prev", "next": return page["several"] as? Bool ?? false
         case "big", "about", "home", "tidy", "shutter", "hist", "vector", "wave":     // single keys belong to the text while you type
             i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
@@ -536,7 +591,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
             page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
             page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
-            page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
+            page("Export Picture…", "export", "e"), page("Export Raw File…", "exportRaw", "E"),
+            page("Export Folder…", "exportFolder", "e", [.command, .option]), page("Export Folder as Raw Files…", "exportFolderRaw"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
         let sizes = NSMenu(title: "Sensor Size"), sensor = NSMenuItem(title: "Sensor Size", action: nil, keyEquivalent: ""); sensor.submenu = sizes

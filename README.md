@@ -27,12 +27,18 @@ A project (`.databand`) is one file: the pictures as they were opened, then all 
 
 Unsaved work is written every 1.5 seconds to `~/Library/Application Support/databand2001.00/Recovery` and comes back by itself after a crash. If bringing it back crashes the app as well, it asks the next time. The devices of the shelf lie in `Devices` beside it.
 
+## Exporting
+
+`Export Picture` writes what you see as PNG. `Export Raw File` writes the bytes as they leave the camera: a damaged JPEG if the last part is a memory part, otherwise plain RGB pixels with the measures in the name. `Export Folder` sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
+
+Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size. The exported raw file is written in one piece so other programs can open it, and its stripes land in other places. Other programs also give up on damage earlier than our own reader.
+
 ## Large pictures
 
 The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless changed, 24 at most). Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
-The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine) and 3 (projects) are done.
+The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame), 2 (engine), 3 (projects) and 4 (folders and raw files) are done.
 
 `ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.
