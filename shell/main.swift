@@ -335,6 +335,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
             return !typing
         case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
+        case "mp1", "mp3", "mp6", "mp12", "mp24": i.state = page["mp"] as? String == c ? .on : .off; return true
         case "black", "blue": i.state = page["ink"] as? String == c ? .on : .off; return true
         case "tree", "folder": i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off; return true
         case "image", "compare", "damage", "relief", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
@@ -383,7 +384,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             page("Export Picture…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
-        _ = menu("Device", [page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s"), page("Import Device…", "openDevice"), .separator(),
+        let sizes = NSMenu(title: "Sensor Size"), sensor = NSMenuItem(title: "Sensor Size", action: nil, keyEquivalent: ""); sensor.submenu = sizes
+        [page("1 Megapixel", "mp1"), page("3 Megapixels", "mp3"), page("6 Megapixels", "mp6"), page("12 Megapixels", "mp12"), page("Size of the Picture, up to 24", "mp24")].forEach(sizes.addItem)
+        _ = menu("Device", [sensor, .separator(), page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s"), page("Import Device…", "openDevice"), .separator(),
             page("Repair All", "repairAll"), page("Shutter", "shutter", "s", [])])
         _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
             page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),

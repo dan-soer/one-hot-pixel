@@ -3,7 +3,7 @@
    Live defects are never red: they are drawn at two places at once and tremble.
    No filters, no blur, no clip paths, no ids. Units are those of the near drawings (600 x 400). */
 const Dmg=(function(){
- const H=(s,k)=>DataEngine.hash(((s|0)+Math.imul(k+1,0x9e3779b1))|0),f=v=>(Math.round(v*10)/10)+'',cl=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const H=(s,k)=>Bytes.hash(((s|0)+Math.imul(k+1,0x9e3779b1))|0),f=v=>(Math.round(v*10)/10)+'',cl=(n,a,b)=>Math.max(a,Math.min(b,n));
  const P=(c,d)=>`<path class="${c}" d="${d}"/>`;
  /* even steps along a stroke; the given points stay on it */
  function walk(p,step){const o=[p[0]];for(let i=1;i<p.length;i++){const [ax,ay]=p[i-1],[bx,by]=p[i],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/step));for(let j=1;j<=n;j++)o.push([ax+(bx-ax)*j/n,ay+(by-ay)*j/n]);}return o;}
@@ -74,7 +74,7 @@ const Dmg=(function(){
  const snapped=([a,b],[c,d])=>{const m=t=>f(a+(c-a)*t)+' '+f(b+(d-b)*t),l=`M${m(0)}L${m(.42)}M${m(.6)}L${m(1)}`,h=b===d;return P('a-sigc',l)+P('a-sig',l)+P('d-redl',[.42,.6].map(t=>{const x=a+(c-a)*t,y=b+(d-b)*t;return h?`M${f(x-2)} ${y-5}l4 4-4 3 3 4`:`M${x-5} ${f(y-2)}l4 4 3-4 4 3`;}).join(''));};
 
  /* ---------- cracks in a chip: the drawing splits open, red inside. One hit per level, hits join up */
- function hits(x,y,w,h,level,s,i){return Array.from({length:level},(_,j)=>[x+30+(w-48)*DataEngine.hash(s+i*31+j*7),y+18+(h-54)*DataEngine.hash(s+i*17+j*3)]);}
+ function hits(x,y,w,h,level,s,i){return Array.from({length:level},(_,j)=>[x+30+(w-48)*Bytes.hash(s+i*31+j*7),y+18+(h-54)*Bytes.hash(s+i*17+j*3)]);}
  /* a blow on a hard plate, as in a pane of glass: straight hairlines run out from it, thinner and thinner, short cracks
     join them in rings, and a few splinters fall out. One line per blow runs on to the edge and forks on its way */
  function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1.15,w/130)*(far?1.35:1);let fine='',wide='',hole='',red='';
@@ -120,8 +120,10 @@ const Dmg=(function(){
   /* the iron is held still: more and more cells go, at 450 ms they overflow */
   hold(x,y,ms,s){const k=cl(ms/450,0,1);if(k>=1)return spot.bloom(x,y,s);const G=grid(),[c,r]=G.at(x,y);disc(G,c,r,1+k*2.4,'pit');disc(G,c,r,k*1.6,'red');G.put(c,r,'lit');return G.svg();}
  };
- function sensorMark(m,seed,X,Y,far=0){const s=(m.seed^seed)|0;if(m.pts){const p=Pipe.strokePts(m,seed).map(k=>[cl(X(k[0]),96,396),cl(Y(k[1]),84,284)]);return (m.k==='leak'?burn:scratch)(p,s,far)+(far?'':P('d-hit',line(p)));}
-  if(m.k==='clock')return strip(81,Y(m.y),1,s,far);if(m.k==='readout'||m.k==='residue')return strip(X(m.x),m.k==='readout'?300:68.5,0,s,far);const [u,v]=Pipe.spot(m,seed);return (spot[m.k]||spot.dead)(cl(X(u),96,396),cl(Y(v),84,284),s,far);}
+ /* marks on the sensor seen from across the bench: a hairline and a glow, no square pixels */
+ const sensorMark=(m,seed,X,Y)=>{const p=m.pts.map(q=>[X(q[0]),Y(q[1])]),l='M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+(p.length<2?'l3-2':'');
+ if(m.k==='leak')return [[34,.18],[20,.35],[8,1]].map(([w,o])=>`<path d="${l}" style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:${w}px;opacity:${o};vector-effect:none"/>`).join('');
+ return `<path d="${l}" style="fill:none;stroke:#111;stroke-width:4px;stroke-linejoin:round;vector-effect:none"/>`;};
 
  return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,dot};
 })();

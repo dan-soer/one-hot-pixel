@@ -1,6 +1,6 @@
-/* Generated test pictures and a generated test clip. No third-party images. */
+/* The pictures that go into the camera: opened ones, and the generated test pictures. No third-party images. */
 const Scene=(function(){
- const H=DataEngine.hash;
+ const H=Bytes.hash;
  const lerp=(a,b,t)=>a+(b-a)*t;
  function grain(c,amt,seed){const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){const n=(H(i*7+seed)-.5)*amt;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(im,0,0);}
  const PAL={
@@ -35,25 +35,25 @@ const Scene=(function(){
    x.fillStyle='#4a2810';x.beginPath();x.arc(fx,fy,r*.24,0,7);x.fill();for(let k=0;k<22;k++){const a=k*2.4,q=r*.045*Math.sqrt(k);x.fillStyle=k%2?'#ffcf4a':'#8a4a18';x.fillRect(fx+Math.cos(a)*q,fy+Math.sin(a)*q,Math.max(1,r*.03),Math.max(1,r*.03));}}
  }
  const mk=(w,h)=>{if(typeof document==='undefined')return new OffscreenCanvas(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
- function rgbOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=c.width*c.height,o=new Uint8Array(n*3);for(let i=0;i<n;i++){o[3*i]=d[4*i];o[3*i+1]=d[4*i+1];o[3*i+2]=d[4*i+2];}return {kind:'rgb',bytes:o,width:c.width,height:c.height,order:'interleaved'};}
- let uid=0;
- function item(name,kind,w,h,frames,draw,extra){
-  const id='m'+(++uid),cache=new Map();
-  const it={id,name,kind,w,h,frames,generated:true,...extra,
-   /* what a worker needs to have the same picture */
-   async parcel(){return {id:it.id,name:it.name,kind,w,h,frames,fps:it.fps,gen:it.gen,file:it.file,bmp:it.base&&await createImageBitmap(it.base)};},
-   canvas(f,scale){const k=f+'@'+scale;if(cache.has(k))return cache.get(k);const c=mk(Math.max(8,Math.round(w*scale)),Math.max(8,Math.round(h*scale)));draw(c,f);if(cache.size>70)cache.delete(cache.keys().next().value);cache.set(k,c);return c;},
-   packet(f,scale){const c=it.canvas(f,scale);return c._p||(c._p=rgbOf(c));}};
-  return it;
- }
- const PIC={harbour,garden},photo=(name,...gen)=>item(name,'photo',900,600,1,c=>{PIC[gen[0]](c,gen[1],gen[2]);grain(c,15,3);},{gen});
- const harbourPhoto=()=>photo('harbour.jpg','harbour',.12,'dusk');
- const gardenPhoto=()=>photo('garden.jpg','garden',.2);
+ const draw=(w,h,...a)=>{const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(...a,0,0,w,h);return c;};
+ function rgbOf(c){const w=c.width,h=c.height,o=new Uint8Array(w*h*3),x=c.getContext('2d');/* in strips, so a large picture is never there twice */for(let y=0,k=0;y<h;y+=512){const d=x.getImageData(0,y,w,Math.min(512,h-y)).data;for(let i=0;i<d.length;i+=4,k+=3){o[k]=d[i];o[k+1]=d[i+1];o[k+2]=d[i+2];}}return {kind:'rgb',bytes:o,width:w,height:h,order:'interleaved'};}
+ /* A picture: W0 x H0 is its own size. The window and the previews work with base, a copy of at most 1600 pixels.
+    Only the worker that computes the exact result opens the file again, in full size */
+ const SMALL=1600,PIC={harbour,garden};let uid=0;
+ function item(d){const m={frames:1,kind:'photo',id:'m'+(++uid),...d},made=new Map();
+  m.canvas=(w,h)=>{const k=w+'x'+h;let c=made.get(k);if(c)return c;if(m.gen){c=mk(w,h);PIC[m.gen[0]](c,m.gen[1],m.gen[2]);grain(c,15,3);}else c=draw(w,h,m.base);if(made.size>5)made.delete(made.keys().next().value);made.set(k,c);return c;};
+  m.small=k=>m.canvas(Math.max(8,Math.round(m.w*k)),Math.max(8,Math.round(m.h*k)));
+  const s=m.gen?1:Math.min(1,SMALL/Math.max(m.W0,m.H0));m.w=Math.round(m.W0*s);m.h=Math.round(m.H0*s);
+  m.parcel=async()=>({id:m.id,name:m.name,W0:m.W0,H0:m.H0,gen:m.gen,file:m.file,base:m.base&&await createImageBitmap(m.base)});
+  /* the pixels at a given size. At full size nothing is resampled, a few pixels at the edge may fall away */
+  let last=null;m.at=async(w,h)=>{const k=w+'x'+h;if(last&&last.k===k)return last.p;let p;
+   if(m.gen||w<=m.w&&h<=m.h||!m.file)p=rgbOf(m.canvas(w,h));
+   else{let b=null;try{b=await createImageBitmap(m.file);}catch(e){}const W=m.W0-w,H=m.H0-h,c=!b?m.canvas(w,h):W>=0&&H>=0&&W<16&&H<16?draw(w,h,b,W>>1,H>>1,w,h):draw(w,h,b);b&&b.close();p=rgbOf(c);c.width=c.height=0;made.clear();}
+   last={k,p};return p;};
+  return m;}
+ const photo=(name,...gen)=>item({name,gen,W0:900,H0:600});
  const series=()=>[['001_dusk.jpg','harbour',.12,'dusk'],['002_noon.jpg','harbour',.45,'noon'],['003_garden.jpg','garden',.2],['004_night.jpg','harbour',.7,'night'],['005_garden.jpg','garden',.75]].map(l=>photo(...l));
- const clip=()=>item('harbour-garden.mov','clip',480,320,48,(c,f)=>{f<24?harbour(c,f/24*.9,'dusk'):garden(c,(f-24)/24);grain(c,9,f);},{fps:12});
- async function fromFile(file){const u=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('“'+file.name+'” could not be read as a picture.'));i.src=u;});
-   const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),base=mk(w,h);base.getContext('2d').drawImage(im,0,0,w,h);
-    return item(file.name,'photo',w,h,1,c=>c.getContext('2d').drawImage(base,0,0,c.width,c.height),{generated:false,base,file,W0:im.naturalWidth,H0:im.naturalHeight});}finally{URL.revokeObjectURL(u);}}
- const revive=d=>Object.assign(d.bmp?item(d.name,d.kind,d.w,d.h,1,c=>c.getContext('2d').drawImage(d.bmp,0,0,c.width,c.height),{file:d.file}):d.kind==='clip'?clip():photo(d.name,...d.gen),{id:d.id});
- return {revive,harbourPhoto,gardenPhoto,series,clip,fromFile,mk,rgbOf};
+ /* opens a file: its size and the small copy */
+ async function peek(file){const b=await createImageBitmap(file),k=Math.min(1,SMALL/Math.max(b.width,b.height)),r={W0:b.width,H0:b.height,base:draw(Math.round(b.width*k),Math.round(b.height*k),b)};b.close();return r;}
+ return {item,series,peek,mk,rgbOf};
 })();

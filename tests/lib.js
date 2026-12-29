@@ -15,5 +15,5 @@ addEventListener('securitypolicyviolation',e=>errs.push('CSP '+e.violatedDirecti
 const done=async()=>{ok(!errs.length,'no script errors',errs.join(' | '));await say(fails?`${fails} FAILED`:'ALL PASSED');};
 const synth={kind:'rgb',width:90,height:60,order:'interleaved',bytes:Uint8Array.from({length:90*60*3},(_,i)=>(i*7+Math.floor(i/270)*13)&255)};
 const oldDevice=(ports,extra={})=>({nodes:[{id:'n1',type:'in',p:{seed:0}},{id:'n2',type:'sensor',p:{seed:5,...extra}},{id:'n3',type:'out',p:{seed:0}},...ports.map((p,i)=>({id:'i'+i,type:'osc',p:{seed:0,wave:['triangle','square','saw'][i%3],d:{freq:3+i*4,phase:40*i,level:60,swing:.6}}}))],edges:[{id:'e1',from:'n1',to:'n2',port:0},{id:'e2',from:'n2',to:'n3',port:0}],patch:ports.map((p,i)=>({id:'c'+i,from:'i'+i,to:'n2',port:p}))});
-const through=async g=>(await Pipe.run(g,{frame:0,frames:1,fps:12,scale:1,exp:1,srcId:'t',width:90,stages:null,media:()=>null,source:async()=>({key:'synth',pkt:synth})})).rgb.bytes;
+const through=async g=>(await Engine.run(g,{exp:1,source:async()=>({key:'synth',pkt:synth})})).rgb.bytes;
 const sum=b=>{let a=0,c=1;for(const v of b){a=(Math.imul(a,31)+v)|0;c=(c+(a>>>3))|0;}return (a>>>0)+'/'+(c>>>0);};

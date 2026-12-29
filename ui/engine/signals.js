@@ -3,7 +3,7 @@
    Everything is worked out sample by sample, so a loop works like a wire with a tiny delay:
    each instrument sees what the other one put out one step earlier. */
 const Sig=(function(){
- const N=65536,W=DataEngine.wave,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),b8=n=>Math.max(0,Math.min(255,Math.round(n)));
+ const N=65536,W=Bytes.wave,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),b8=n=>Math.max(0,Math.min(255,Math.round(n)));
  const TYPES={osc:['frequency','phase','amplitude'],amp:['in','gain'],modulator:['a','b','depth']};
  const isI=n=>!!(n&&TYPES[n.type]);
  const into=(g,id,port)=>(g.patch||[]).find(c=>c.to===id&&c.port===port);
@@ -29,8 +29,8 @@ const Sig=(function(){
    m.last=m.t[i]=clamp(v,-1,1);}
   memo.set(k,r);while(memo.size>40)memo.delete(memo.keys().next().value);return r;}
  const at=(t,u)=>{const x=clamp(u,0,1)*(N-1),i=x|0;return i>=N-1?t[N-1]:t[i]+(t[i+1]-t[i])*(x-i);};
- /* what the engine gets for each socket of a part */
- function attach(g,n,frame,fps){const l=(g.patch||[]).filter(c=>c.to===n.id&&isI(g.nodes.find(k=>k.id===c.from)));if(!l.length)return [];const T=tables(g,frame,fps);return l.map(c=>{const t=T[c.from];return {port:c.port,at:u=>at(t,u),instrument:{type:'signal',sample:(i,k)=>at(t,i/Math.max(1,k-1))}};});}
+ /* what a part gets for each of its sockets */
+ function attach(g,n,frame,fps){const l=(g.patch||[]).filter(c=>c.to===n.id&&isI(g.nodes.find(k=>k.id===c.from)));if(!l.length)return [];const T=tables(g,frame,fps);return l.map(c=>{const t=T[c.from];return {port:c.port,at:u=>at(t,u),sample:(i,k)=>at(t,i/Math.max(1,k-1))};});}
  /* the trace on the screen: highest and lowest value per column, so fast swings show as a band */
  function trace(t,x,y,w,h,cols){let d='';if(!t)return `M${x} ${y+h/2}h${w}`;const Y=v=>(y+h/2-v*h*.44).toFixed(1);for(let c=0;c<cols;c++){const a=Math.floor(c*N/cols),b=Math.floor((c+1)*N/cols),s=Math.max(1,Math.floor((b-a)/60));let lo=9,hi=-9,li=0,hi_=0;for(let i=a;i<b;i+=s){const v=t[i];if(v<lo){lo=v;li=i;}if(v>hi){hi=v;hi_=i;}}const X=q=>(x+q/N*w).toFixed(1),p=li<hi_?[[li,lo],[hi_,hi]]:[[hi_,hi],[li,lo]];p.forEach(q=>d+=(d?'L':'M')+X(q[0])+' '+Y(q[1]));}return d;}
  return {TYPES,isI,into,order,upstream,key,tables,attach,trace,at};

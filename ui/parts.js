@@ -88,7 +88,7 @@ const charPath=(t,n)=>{const [x,y,w,h]=SIGN(t),D=PARTS[t],m=11,d=k=>(n&&n.p.d||{
  X=u=>(x+m+u*(w-2*m)).toFixed(1),Y=v=>(y+h-m-clamp(v,0,1)*(h-2*m)).toFixed(1),plot=(f,N=48)=>{let s='';for(let i=0;i<=N;i++)s+=(i?'L':'M')+X(i/N)+' '+Y(f(i/N));return s;},bars=l=>l.map(([u,v])=>`M${X(u)} ${Y(0)}V${Y(v)}`).join('')+`M${X(0)} ${Y(0)}H${X(1)}`;
  return ({delay:()=>{const g=.07+.3*Math.log(d('ms'))/Math.log(200),f=d('feedback')/100,l=[];for(let k=0;k*g<=1&&k<12;k++)l.push([k*g,Math.pow(f,k)]);return bars(l);},
   filter:()=>{const c=Math.log(d('cutoff')/50)/Math.log(240),g=u=>1/(1+Math.exp((u-c)*15));return plot(u=>.08+.84*(o==='low'?g(u):(1-g(u))*(o==='band'?.6:1)));},
-  reverb:()=>{const len=.12+d('decay')/900*.8,q=.35+.65*d('diffusion')/100;return bars(Array.from({length:17},(_,i)=>[i/16,i?Math.exp(-i/16*1.6/len)*(.55+.45*DataEngine.hash(i*77))*q:1]));},
+  reverb:()=>{const len=.12+d('decay')/900*.8,q=.35+.65*d('diffusion')/100;return bars(Array.from({length:17},(_,i)=>[i/16,i?Math.exp(-i/16*1.6/len)*(.55+.45*Bytes.hash(i*77))*q:1]));},
   flanger:()=>{const k=2+d('depth')/100*4,f=.35+.6*d('feedback')/95;return plot(u=>1-f*(.5+.5*Math.cos(6.283*(u*k+.5*u*u*k*.3)))*.95,96);},
   compressor:()=>{const q=d('threshold')/100;return plot(u=>u<q?u:q+(u-q)/d('ratio'),50);},
   bitcrusher:()=>{const L=2**d('bits'),N=Math.max(4,Math.round(30-26*Math.log(d('step'))/Math.log(90)));let s='';for(let i=0;i<N;i++){const v=.08+.84*Math.round((.5+.5*Math.sin(6.283*(i+.5)/N))*L)/L;s+=(i?'V'+Y(v):`M${X(0)} ${Y(v)}`)+'H'+X((i+1)/N);}return s;},
@@ -146,7 +146,7 @@ const Art=(function(){
   out:()=>r(10,3,100,64,'body',2)+r(16,9,88,46,'screen')+r(46,67,28,4)+r(34,71,52,5),
   in:()=>r(12,3,96,74,'body',3)+r(22,12,76,50,'screen')
  };
- function device(seed){const h=k=>DataEngine.hash((seed|0)+k*101),lens=38+h(1)*44,Q=16+h(2)*7,top=h(3)*70+18;
+ function device(seed){const h=k=>Bytes.hash((seed|0)+k*101),lens=38+h(1)*44,Q=16+h(2)*7,top=h(3)*70+18;
   return r(top,8,20+h(6)*16,9)+r(6,16,108,58,'body',4+h(5)*6)+(h(4)>.5?r(6,46,108,8,'y'):r(6,24,108,5,'y'))+`<rect class="a-body a-rim" x="6" y="16" width="108" height="58" rx="${4+h(5)*6}"/>`+circ(lens,46,Q,'body')+circ(lens,46,Q*.74)+circ(lens,46,Q*.36,'inkfill')+circ(lens>60?20:100,34,3,'face')+(h(7)>.5?r(lens>60?14:88,58,18,9,'face'):'');}
  const draw=(t,n,hurt)=>`<svg class="art" viewBox="0 0 120 80" aria-hidden="true">${t==='device'?Frank.small(n.dev.look):(A[t]||A.format)(n)}${hurt&&n&&typeof farDamage==='function'?`<g transform="translate(0 3.600) scale(.2)">${farDamage(n)}</g>`:''}</svg>`;draw.inner=(t,n)=>t==='device'?Frank.small(n.dev.look):(A[t]||A.format)(n);draw.glyph=glyph;draw.modSign=modSign;return draw;
 })();

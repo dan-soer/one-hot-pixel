@@ -9,8 +9,9 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 | Folder | Contents |
 |---|---|
 | `shell/` | the Mac side: window, menus, dialogs, files |
-| `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder |
-| | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `cuts.js` the scratches and burns on the sensor, `damage.js` the cracks. `glue.js` connects them |
+| `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder. `scene.js` opens pictures and draws the test pictures |
+| `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and burns on the sensor, `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
+| | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks. `glue.js` connects them |
 | | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave. `words.js` and `text.js` hold all texts |
 | `tools/` | `icon.swift` draws the app icon from the logo: `swift tools/icon.swift ui/assets/logo-dark.png shell/AppIcon.icns` |
 | `tests/` | the test run and its test-only additions |
@@ -19,6 +20,12 @@ Build a small digital camera on a workbench, damage it, and send pictures throug
 
 The four fonts lie in `ui/fonts/` and are not part of the repository, because their licences do not allow handing them on. Without them the app uses the fonts of the Mac. The app must not be shared before there is an app licence for Diatype Mono, and the ones for Golf and KMR Melange are cleared.
 
-The plan is in `../BUILD-PLAN.md`. Step 1 (app frame) is done. `ui/engine.js` and `ui/pipeline.js` come from the design prototype and are replaced in step 2.
+## Large pictures
 
-`ui/jpeg-encoder.js` is jpeg-js, BSD licence, see `ui/JPEG-LICENSE.txt`.
+The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless changed, 24 at most). Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
+
+`tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
+
+The plan is in `../BUILD-PLAN.md`. Steps 1 (app frame) and 2 (engine) are done.
+
+`ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. Its licence is in `ui/JPEG-LICENSE.txt`.

@@ -1,7 +1,7 @@
 /* Damage to the light-sensitive area. Everything here changes real bytes of the picture.
    A stone scratches a hairline into it, a flame leaves wells glowing. */
 const Cut=(function(){
- const H=DataEngine.hash,h=(s,k)=>H(((s|0)+Math.imul(k+1,0x9e3779b1))|0),cl=v=>v<0?0:v>255?255:v;
+ const H=Bytes.hash,h=(s,k)=>H(((s|0)+Math.imul(k+1,0x9e3779b1))|0),cl=v=>v<0?0:v>255?255:v;
  /* smooth noise, 0 to 1 */
  const nz=(s,x)=>{const i=Math.floor(x),t=x-i,u=t*t*(3-2*t);return h(s,i)*(1-u)+h(s,i+1)*u;};
  /* the hand draws curves, not corners */
@@ -37,4 +37,4 @@ const Cut=(function(){
    out[j]+=soft*1.25+(one<0||one===0?hot*1.1:hot*.15);out[j+1]+=soft*.8+(one<0||one===1?hot*.82:hot*.12);out[j+2]+=soft*.42+(one<0||one===2?hot*.6:hot*.1);}
   return {...p,bytes:new Uint8Array(out.buffer)};}
  return {run:(p,m,seed)=>(m.k==='leak'?flame:blade)(p,m,seed)};
-})();window.Cut=Cut;
+})();
