@@ -28,5 +28,6 @@ const MORE=(function(){
  return {HOW,TRY,STRIP,WIRE,TOOL,PLUG,CABLE,NUM,cluster:'A piece of the file. The arrow shows which piece is read after it. Click it to send the reader somewhere else, click again to put it right.',byte:'One single byte of the picture. Drag it up or down to overwrite it, right click puts it back.',
   res:'So many pixels the sensor has. With fewer, each one is larger, and scratches and heat get coarse with it. The finished picture keeps its size.',
   fps:'So many pictures a second the sensor takes. With fewer, each one stays until the next, and movement stutters. The clip keeps its length.',
+  order:'In pixel order an echo or a repeat mixes the colours, because neighbours in the row of bytes are different colours. In planar order each colour is a picture of its own: echoes keep their colour, and what runs over the end of red goes on in green. It has no effect on a finished file.',
   full:'A clip keeps a whole picture only now and then. All frames up to the next one are built on it, so one missing picture changes many frames.',moves:'For every block of the picture the clip only notes where it came from, plus small corrections. That takes far less space than a whole picture.'};
 })();

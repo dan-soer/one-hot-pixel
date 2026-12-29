@@ -100,11 +100,13 @@ function hexSVG(n){const P=n.p.patches||[];let s=R(8,6,584,352,'a-body')+T(84,42
 let hexVals=[];
 /* an effect or a data tool: what comes in, what goes out, and everything that changes it */
 const LAW=[['u8','Plain bytes, 0 to 255. Nothing changes.'],['A-law','Telephone sound from Europe: fine steps near grey,','coarse ones in the lights and shadows.'],['µ-law','Telephone sound from America: even finer near grey.'],['16-bit swap','Bytes are read in pairs, and each pair the wrong way round.']];
-function faceSVG(n){const D=def(n),t=n.type,sh=scrH(t),w=signed(t)?320:440,m=36+sh/2;let s=R(40,12,520,340,'a-body',D.g==='fx'?22:0)+screw(60,32,7)+screw(540,32,7)+screw(60,332,7)+screw(540,332,7)+R(80,36,w,sh,'a-screen')+`<path class="a-dark" d="M80 ${m}h${w}"/><path class="wv in" d=""/><path class="wv" d=""/><g class="onscr">${R(81,37,24,20,'a-dkbg')}${R(81,m+1,34,20,'a-dkbg')}${T(88,52,'In')}${T(88,m+16,'Out')}</g>`+(signed(t)?signSVG(t,n):'')+keysSVG(n);
+function faceSVG(n){const D=def(n),t=n.type,sh=scrH(t),w=signed(t)?320:440,m=36+sh/2;let s=R(40,12,520,340,'a-body',D.g==='fx'?22:0)+screw(60,32,7)+screw(540,32,7)+screw(60,332,7)+screw(540,332,7)+R(80,36,w,sh,'a-screen')+`<path class="a-dark" d="M80 ${m}h${w}"/>${sorts(t)?'<g class="wv in"></g><g class="wv"></g>':'<path class="wv in" d=""/><path class="wv" d=""/>'}<g class="onscr">${R(81,37,24,20,'a-dkbg')}${R(81,m+1,34,20,'a-dkbg')}${T(88,52,'In')}${T(88,m+16,'Out')}</g>`+(signed(t)?signSVG(t,n):'')+keysSVG(n);
  if(t==='format')s+=LAW[n.p.d.format].slice(1).map((l,i)=>T(300,288+i*20,l,'mid')).join('');
  /* the stretch that is edited: two lines on the screen, to be pulled */
  if(n.type==='waveform')s+=['start','end'].map(k=>{const K=D.dials.find(d=>d[0]===k),v=n.p.d[k]??K[4];return `<g ${slider(n,K,'line')} transform="translate(${80+440*v} 0)"><rect class="pad0" x="-9" y="24" width="18" height="136"/><path class="cutln" d="M0 30V156"/><path class="a-y" d="${k==='start'?'M0 24h13l-13 15Z':'M0 24h-13l13 15Z'}"/></g>`;}).join('');
- return s+(SOCK[t]?leads(t):'')+dialsSVG(n);}
+ return s+(sorts(t)?orderSVG(n):'')+dialsSVG(n);}
+/* the little slide switch: colours mixed as they lie in the picture, or one after the other */
+const orderSVG=n=>{const on=n.p.order==='planar';return `<g data-h="order" class="order hot" tabindex="0" role="switch" aria-checked="${on}" aria-label="Planar order">${R(186,324,228,22,'pad0')}${T(270,339.5,'RGB RGB','end sm'+(on?' off':''))}${R(280,328,40,14,'a-screen')}${R(on?301:281,329,18,12,'a-y')}${T(330,339.5,'RR GG BB','sm'+(on?'':' off'))}</g>`;};
 /* an instrument: its own screen, its own dials, nothing beside it. Each input goes in where it takes over */
 function rackSVG(n){const D=def(n),K=D.dials,t=waveOf(n.id),J=SOCKDIAL[n.type],own={};for(const p in J)if(Sig.into(S,n.id,p)&&n.type==='modulator'&&p!=='depth')own[J[p]]=1;
  let s=R(10,12,580,340,'a-body',8)+screw(30,32,6)+screw(570,32,6)+screw(30,332,6)+screw(570,332,6)+R(100,38,290,170,'a-screen')+`<path class="a-dash" d="M100 123h290"/><path class="wv rk" data-wv="${n.id}" data-near="1" d="${Sig.trace(t,100,38,290,170,145)}"/>`;

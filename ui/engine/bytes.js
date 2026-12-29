@@ -9,6 +9,8 @@ const Bytes=(function(){
  /* the three colours one after the other instead of pixel by pixel, read as pixels all the same */
  function planar(p){const n=p.width*p.height,a=p.bytes,o=new Uint8Array(n*3);for(let i=0;i<n;i++){o[3*i]=a[i];o[3*i+1]=a[n+i];o[3*i+2]=a[2*n+i];}return {...p,bytes:o};}
  /* any bytes, taken for pixels */
+ /* the other way: all red values first, then all green, then all blue */
+ function planes(p){const n=p.width*p.height,a=p.bytes,o=new Uint8Array(n*3);for(let i=0,j=0;i<n;i++,j+=3){o[i]=a[j];o[n+i]=a[j+1];o[2*n+i]=a[j+2];}return {...p,bytes:o};}
  function raster(bytes,width,grey){const n0=Math.ceil(bytes.length/(grey?1:3)),h=Math.max(1,Math.ceil(n0/width)),o=new Uint8Array(width*h*3);if(grey)for(let i=0,k=0;i<bytes.length;i++,k+=3)o[k]=o[k+1]=o[k+2]=bytes[i];else o.set(bytes);return {kind:'rgb',bytes:o,width,height:h,order:'interleaved'};}
  function resize(p,w,h){if(w===p.width&&h===p.height)return p;const a=p.bytes,o=new Uint8Array(w*h*3),X=new Int32Array(w);for(let x=0;x<w;x++)X[x]=Math.min(p.width-1,Math.floor((x+.5)*p.width/w))*3;
   for(let y=0,j=0;y<h;y++){const r=Math.min(p.height-1,Math.floor((y+.5)*p.height/h))*p.width*3;for(let x=0;x<w;x++,j+=3){const i=r+X[x];o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}}return {...p,bytes:o,width:w,height:h};}
@@ -37,5 +39,5 @@ const Bytes=(function(){
   each(w,h,t,W,H,(i,x,y)=>{if(y>=h||x>=w)return;const n=Math.min(8,w-x);if(!same)i=((i/3/W|0)%p.height*p.width+i/3%W%p.width)*3;for(let k=0,j=(y*w+x)*3;k<n;k++,i+=3,j+=3){o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}});return {...p,bytes:o,width:w,height:h};}
  /* every line of eight pixels: where it lies in the tiled picture, and where in the real one */
  function each(w,h,t,W,H,f){for(let y=0,i=0;y<H;y++)for(let b=0;b<W/8;b++,i+=24){const m=b/(t*t)|0,k=b%(t*t);f(i,(m*t+k%t)*8,((y>>3)*t+(k/t|0))*8+(y&7));}}
- return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,raster,resize,plan,thin,passes};
+ return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,planes,raster,resize,plan,thin,passes};
 })();

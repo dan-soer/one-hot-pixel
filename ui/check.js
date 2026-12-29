@@ -25,6 +25,7 @@ const Check=(function(){
    quant:v=>list(v,64).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
   if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;R.mode=v=>/^(image|raw|gray)$/.test(v)?v:null;}
   if(type==='sensor'){R.res=v=>int(v,8,30000);R.fps=v=>int(v,1,60);}
+  if(P.g==='fx'||type==='waveform')R.order=v=>v==='planar'?v:null;
   if(P.opts)R[P.opts[0]]=v=>P.opts[1].includes(v)?v:null;
   const r=pick(p,R);if(P.dials){r.d=r.d||{};P.dials.forEach(k=>{if(r.d[k[0]]===undefined)r.d[k[0]]=k[4];});}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
  const by=v=>text(v,28),note=v=>text(v,240),name=v=>text(v,40)||'Device',socks=v=>some(v,s=>Array.isArray(s)&&/^[a-z]\d{1,9}$/.test(s[0])&&/^[\w.]{1,40}$/.test(s[1])?[s[0],s[1]]:null,400);

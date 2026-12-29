@@ -81,7 +81,8 @@ const Engine=(function(){
    case 'feedback':return each(rgb(),x=>F.feedback(x,d));
    case 'hex':return each(A.pkt,x=>F.hex(x,q));
    case 'format':return each(A.pkt,x=>F.format(x,d));
-   default:return each(A.pkt,x=>F.sound(t,x,{...d,action:q.action,clip:q.clip,mode:q.mode||'high',keep:keepT}));
+   /* sound: the bytes in the order they lie in, or sorted by colour. A file has no colours to sort */
+   default:{const o={...d,action:q.action,clip:q.clip,mode:q.mode||'high',keep:keepT};return each(A.pkt,x=>q.order==='planar'&&x.kind==='rgb'?Bytes.planar(F.sound(t,Bytes.planes(x),o)):F.sound(t,x,o));}
   }}
 
  // ---------- movement between two stills, for the video chip
