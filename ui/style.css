@@ -124,5 +124,6 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;padding:
 /* end of devices */
 
 #time{position:absolute;display:flex;align-items:center;gap:10px;height:22px}#time[hidden]{display:none}#time .fill{fill:var(--tx);stroke:none}#time .ib{width:22px;height:22px;flex:none}#time>div{flex:1;height:22px;position:relative;cursor:pointer;touch-action:none}#time>div::before{content:"";position:absolute;left:0;right:0;top:11px;height:1px;background:var(--o)}#time u{position:absolute;top:6px;width:1px;height:11px;background:var(--lab)}#time u.no{background:var(--r)}#time b{position:absolute;top:2px;width:3px;margin-left:-1px;height:19px;background:var(--y);pointer-events:none}#time span{font:10.5px/1 var(--mono);color:var(--lab);white-space:nowrap}
-/* on white, yellow is a surface and not a letter */
-.f-on{fill:var(--hi)}[data-theme=light] .f-on{fill:var(--y)}[data-theme=light] .plt{fill:var(--md)}[data-theme=light] .sk1[aria-pressed=true]{background:var(--y);color:#111}[data-theme=light] #lineR .lit,[data-theme=light] #lineR .lit *{--y:#111}[data-theme=light] #time b{box-shadow:0 0 0 1px var(--o)}
+/* a key that is down has a yellow symbol, its field stays plain. Small letters would not be readable in yellow on white: they get a yellow line */
+[data-theme=light] .plt{fill:var(--md)}[data-theme=light] .sk1[aria-pressed=true]{color:var(--tx);box-shadow:inset 0 -2.5px #ffbc00}[data-theme=light] #lineR .lit{--y:#ffbc00}[data-theme=light] #time b{box-shadow:0 0 0 1px var(--o)}
+[data-h=read]{cursor:ns-resize}.read.re .t{fill:var(--r)}.read:hover .t{text-decoration:underline}

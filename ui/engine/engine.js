@@ -34,7 +34,7 @@ const Engine=(function(){
   const A=await feed(g,n,0,ctx,seen,depth);if(n.type==='out')return A;
   let B=null;const side=edgeTo(g,id,1),m=n.p.b&&ctx.media&&ctx.media(n.p.b);
   if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;const f=(ctx.frame||0)%(m.frames||1);B={key:'b'+n.p.b+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
-  const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='input'||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
+  const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='sensor'&&n.p.fps||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
   const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
   let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
   if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};
@@ -56,7 +56,12 @@ const Engine=(function(){
   const now=Math.floor(H(((ctx.exp||0)*7919+(ctx.frame||0)*104729+seed)|0)*2e9);
   const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),tile),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
   switch(t){
-   case 'sensor':{let p=rgb();const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
+   case 'sensor':{let p=rgb();
+    /* fewer pictures a second: each one stays until the next is taken */
+    const fps=ctx.fps||12,f=ctx.frame||0;if(ctx.frames>1&&q.fps<fps){const k=Math.min(f,Math.ceil(Math.floor(f*q.fps/fps+1e-6)*fps/q.fps-1e-6));if(k!==f)p=pixels(await feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth),n.id);}
+    /* fewer pixels: all damage happens on the small sensor, so it is as coarse as the picture */
+    const W0=p.width,H0=p.height,long=Math.max(W0,H0);if(q.res<long){const c=Math.max(1,Math.round(cell*q.res/long)),s=v=>Math.max(1,Math.round(v*q.res/long/c))*c;return resize(await apply(g,{...n,p:{...q,res:undefined,fps:undefined}},{key:A.key+'small'+q.res+'/'+f,pkt:resize(p,s(W0),s(H0))},B,{...ctx,cell:c},seen,depth),W0,H0);}
+    const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
     p=each(p,x=>F.wires(x,{routes:w.routes,cut:w.cut.map(c=>c===1),wires,keep:keepT}));
     p=F.wells(p,{faults:marks.filter(m=>m.k!=='scratch'&&!drawn(m)).map(m=>({kind:m.k,x:m.x,y:m.y,seed:m.seed})),seed},cell);
     for(const m of marks)if(drawn(m))p=Cut.run(p,m,seed);
@@ -72,7 +77,6 @@ const Engine=(function(){
    case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
    case 'video':return ctx.frames>1?film(g,n,A,ctx,seen,depth):video(n,A,B,cell,wires);
    case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const [i,s]=c.port.split('.');return [{...c,to:i,port:s}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}
-   case 'input':{const p=ctx.frames>1?await times(g,n,A,ctx,seen,depth,wires):rgb();return each(p,x=>F.input(x,{...d,wires,keep:keepT}));}
    case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,d,same(b)));}
    case 'feedback':return each(rgb(),x=>F.feedback(x,d));
    case 'hex':return each(A.pkt,x=>F.hex(x,q));
@@ -89,17 +93,6 @@ const Engine=(function(){
  function warp(p,m,k){const w=p.width,h=p.height,o=new Uint8Array(p.bytes.length),a=p.bytes;for(let y=0,i=0;y<h;y++){const by=Math.floor(y/m.B);for(let x=0;x<w;x++,i+=3){const q=(by*m.nx+Math.floor(x/m.B))*2,j=(clamp(y+Math.round(m.mv[q+1]*k),0,h-1)*w+clamp(x+Math.round(m.mv[q]*k),0,w-1))*3;o[i]=a[j];o[i+1]=a[j+1];o[i+2]=a[j+2];}}return {...p,bytes:o};}
  function video(n,A,B,cell,wires){const d=n.p.d||{},N=Math.round(d.passes??0);if(!B||!N)return A.pkt;const p=toRGB(A.pkt,n.id),b=resize(toRGB(B.pkt,n.id),p.width,p.height),osc=wires.find(a=>a.port==='motion'),a0=thin(p,cell),m=motion(a0,thin(b,cell),Math.round(a0.width/18));
   return passes(p,cell,x=>{for(let i=0;i<N;i++)x=warp(x,m,(d.pull??100)/100*(osc?1+osc.at(i/Math.max(1,N-1))*2:1));return x;});}
-
- // ---------- another moment of the clip
- /* which frame is shown at frame f, and with a signal on slip: which one in every row */
- async function times(g,n,A,ctx,seen,depth,wires){
-  const d=n.p.d||{},N=ctx.frames,fps=ctx.fps||12,f=ctx.frame||0,rate=Math.min(d.rate??60,fps),slip=wires.find(a=>a.port==='slip');
-  const held=rate<fps?Math.min(f,Math.ceil(Math.floor(f*rate/fps+1e-6)*fps/rate-1e-6)):f,t=Math.floor(held*(d.speed??100)/100+1e-6)+Math.round(d.slip||0),mod=k=>(k%N+N)%N;
-  const at=async k=>k===f?pixels(A,n.id):pixels(await feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth),n.id);
-  if(!slip)return at(mod(t));
-  const a=await at(mod(t)),h=a.height,row=a.width*3,o=new Uint8Array(a.bytes),k=Array.from({length:h},(_,y)=>Math.round(slip.at(y/Math.max(1,h-1))*8));
-  for(const s of new Set(k)){if(!s)continue;if(ctx.pause)await ctx.pause();const b=(await at(mod(t+s))).bytes;for(let y=0;y<h;y++)if(k[y]===s)o.set(b.subarray(y*row,(y+1)*row),y*row);}
-  return {...a,bytes:o};}
 
  // ---------- a clip in the video chip
  /* everything that has a say in what reaches a part, without the part itself */

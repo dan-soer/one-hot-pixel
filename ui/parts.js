@@ -3,7 +3,7 @@ const PARTS={
  in:{name:'Input',st:-1,what:'The picture, series or clip you send through the camera.'},
  out:{name:'Output',st:9,what:'What comes out. The monitor on the right shows it.'},
  sensor:{name:'CCD sensor',st:0,sockets:['clock','readout','charge','wireR','wireG','wireB','wireADDR'],what:'Turns light into charge, one tiny well per pixel, then hands the charge down column by column.',
-  long:'Light is kept as charge, one well per pixel, and every column is emptied downwards. A cut well blocks what has to pass it, so a scratch draws faint streaks up its columns. A warm well leaks, and its charge runs down.'},
+  long:'Light is kept as charge, one well per pixel, and every column is emptied downwards. A cut well blocks what has to pass it, so a scratch draws faint streaks up its columns. A warm well leaks, and its charge runs down. Fewer pixels make the picture coarse, and the damage with it.'},
  clock:{name:'Clock generator',st:0,sockets:['frequency','phase'],what:'Sets the beat at which pixels are read out.',long:'Every pixel is read on a tick. If ticks come early, late or not at all, pixels land in the wrong place in the row.',
   zones:[['crystal','Crystal','Crack it: rows drift apart'],['sync','Sync line','Rows lose their common start'],['pulses','Pulse divider','Ticks go missing, pixels repeat'],['stability','Timing pin','Wobbles anew with every exposure',1]],
   dials:[['frequency','Frequency',50,200,100,'%'],['phase','Phase',0,360,0,'°']]},
@@ -37,7 +37,6 @@ const PARTS={
  compressor:{name:'Compressor',g:'fx',what:'Pushes loud, meaning bright, values down.',dials:[['threshold','Threshold',2,100,20,'%'],['ratio','Ratio',1,20,8,':1'],['mix','Mix',0,100,100,'%']]},
  bitcrusher:{name:'Bitcrusher',g:'fx',what:'Fewer steps, fewer samples.',dials:[['bits','Bits',1,8,3,' bit'],['step','Hold',1,90,12,'×'],['mix','Mix',0,100,100,'%']]},
  distortion:{name:'Distortion',g:'fx',what:'Overdrives the values until they fold.',opts:['clip',['wrap','hard','soft']],dials:[['drive','Drive',100,1200,320,'%'],['mix','Mix',0,100,100,'%']]},
- input:{name:'Input modulator',g:'tool',sockets:['size','slip'],what:'Changes the resolution and the timing of whatever comes in.',long:'It sits between the source and the camera and hands the picture on in another form: with fewer and wider pixels, and in a clip with fewer frames, faster, slower, backwards or from another moment. A signal on Resolution makes the pixels grow and shrink down the picture. A signal on Slip takes every row from another moment of the clip.',dials:[['size','Resolution',1,100,25,'%'],['wide','Pixel width',1,32,1,'×'],['rate','Frame rate',1,60,60,' fps'],['speed','Speed',-400,400,100,'%'],['slip','Slip',-24,24,0,' f']]},
  format:{name:'Format',g:'tool',what:'Rewrites the values in another number format.',sel:['format',['u8','A-law','µ-law','16-bit swap']]},
  waveform:{name:'Waveform editor',g:'tool',what:'Treats the picture as one long sound wave and edits it.',opts:['action',['reverse','invert','repeat','shift','crush']],dials:[['start','From',0,1,.35,'',.01],['end','To',0,1,.7,'',.01],['shift','Shift',1,60,12,'%'],['repeat','Loop',1,50,9,'%'],['mix','Mix',0,100,100,'%']]},
  mixer:{name:'Mixer',g:'tool',b:1,what:'Combines the picture with picture B, byte by byte.',sel:['mode',['blend','xor','weave','replace']],dials:[['mix','Mix',0,100,50,'%'],['block','Weave rows',1,80,8,'']]},
@@ -45,7 +44,7 @@ const PARTS={
  feedback:{name:'Feedback',g:'tool',what:'Sends the result round again.',dials:[['passes','Rounds',1,10,4,'×'],['mix','Amount',0,90,45,'%'],['shift','Drift',0,20,3,'%']]},
  device:{name:'Device',g:'dev',st:undefined,what:'A complete camera someone built, folded into one part.'}
 };
-const SHELVES={camera:['Camera',['sensor','clock','adc','bus','board','buffer','processor','video','flash','controller','fat']],inst:['Signals',['osc','amp','modulator']],fx:['Audio',['delay','filter','reverb','flanger','compressor','bitcrusher','distortion']],tool:['Data',['input','format','waveform','mixer','hex','feedback']],dev:['Devices',[]]};
+const SHELVES={camera:['Camera',['sensor','clock','adc','bus','board','buffer','processor','video','flash','controller','fat']],inst:['Signals',['osc','amp','modulator']],fx:['Audio',['delay','filter','reverb','flanger','compressor','bitcrusher','distortion']],tool:['Data',['format','waveform','mixer','hex','feedback']],dev:['Devices',[]]};
 const PORT={frequency:'freq',phase:'phase',amplitude:'amp',in:'in',gain:'gain',a:'A',b:'B',depth:'depth',reference:'ref',charge:'charge',wireR:'R',wireG:'G',wireB:'B',wireADDR:'ADDR',color:'colour',bit:'all bits',...Object.fromEntries(Array.from({length:16},(_,i)=>[(i<8?'bit':'lag')+i%8,'b'+i%8]))};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -59,20 +58,20 @@ const DIAL={clock:{frequency:[180,282,.82],phase:[420,282,.82]},adc:{gain:[181,8
  video:{get pull(){return stills()?[300,284,1]:[230,288,.82];},residual:[370,288,.82],passes:0},fat:{size:0},board:Object.fromEntries(Array.from({length:8},(_,i)=>['lag'+i,0])),waveform:{start:0,end:0}};
 const stills=()=>typeof curMedia==='function'&&!!S&&curMedia().frames<2;
 /* which dials the chosen key does not listen to */
-const IDLE={waveform:{shift:n=>n.p.action!=='shift',repeat:n=>n.p.action!=='repeat'},mixer:{block:n=>n.p.d.mode!==2},input:Object.fromEntries(['rate','speed','slip'].map(k=>[k,()=>stills()]))},idleDial=(n,k)=>!!(IDLE[n.type]&&IDLE[n.type][k]&&IDLE[n.type][k](n));
+const IDLE={waveform:{shift:n=>n.p.action!=='shift',repeat:n=>n.p.action!=='repeat'},mixer:{block:n=>n.p.d.mode!==2}},idleDial=(n,k)=>!!(IDLE[n.type]&&IDLE[n.type][k]&&IDLE[n.type][k](n));
 /* the screen of an effect or a data tool: as tall as the keys below it allow. All but the waveform editor have a yellow sign beside it */
 const scrH=t=>t==='format'?176:PARTS[t].opts||PARTS[t].sel?120:160,keyY=t=>t==='format'?226:168,signed=t=>t!=='waveform',SIGN=t=>[408,36,112,scrH(t)];
 /* what an option is called on its key; what is saved keeps its old name */
 const optName=o=>({xor:'XOR'})[o]||(/^[a-z][a-z]+$/.test(o)?o[0].toUpperCase()+o.slice(1):o);
 function dialAt(t,key){const D=PARTS[t],own=DIAL[t]||{};if(own[key]!==undefined)return own[key];const l=D.dials.filter(k=>own[k[0]]===undefined),i=l.findIndex(k=>k[0]===key),c=l.length;
- return D.g==='inst'?[rackX(i,c),267,1]:[300+(i-(c-1)/2)*(c<4?135:c<5?112:100),246,1];}
+ return D.g==='inst'?[rackX(i,c),267,1]:[300+(i-(c-1)/2)*(c<4?135:112),246,1];}
 /* A socket: the spot where the signal acts, the way a cable takes over the part to get there, and the side it comes from.
    Next to a dial it takes the place of the hand on that dial. */
 const SOCKDIAL={osc:{frequency:0,phase:1,amplitude:2},amp:{gain:0},modulator:{a:0,b:1,depth:2}};
 const wireU=[.8,.62,.45,.28];
 const SOCK={sensor:{clock:{at:[52,98],left:1,to:[74,98]},charge:{at:[384,37],lab:'r',to:[384,62]},readout:{at:[72,300],left:1,lab:'b',to:[96,300]}},clock:{frequency:{at:[134,282],left:1},phase:{at:[374,282],left:1,via:[[374,240]]}},
  adc:{gain:{at:[181,34]},black:{at:[336,34]},bits:{at:[491,34]},reference:{at:[336,208],via:[[222,182],[336,182]]}},buffer:{write:{at:[366,243],left:1,via:[[328,182],[328,243]],to:[407,243]}},
- processor:{color:{at:[38,204],left:1}},video:{get motion(){return stills()?{at:[246,284],left:1}:{at:[184,288],left:1};}},amp:{in:{at:[52,123],left:1}},input:{size:{at:[54,246],left:1,to:[67,246]},slip:{at:[454,246],left:1,via:[[454,324]],to:[467,246]}}};
+ processor:{color:{at:[38,204],left:1}},video:{get motion(){return stills()?{at:[246,284],left:1}:{at:[184,288],left:1};}},amp:{in:{at:[52,123],left:1}}};
 function socket(n,p){const t=n.type,j=SOCKDIAL[t]&&SOCKDIAL[t][p];
  if(j!==undefined){const x=rackX(j,PARTS[t].dials.length)-46;return j?{at:[x,267],left:1,via:[[x,216+j*6]]}:{at:[x,267],left:1};}
  if(t==='sensor'&&p.startsWith('wire')){const i=['wireR','wireG','wireB','wireADDR'].indexOf(p),W=n.p.wires||{routes:[0,1,2,4],cut:[0,0,0,0]};return {at:bwAt(srcY(W.routes[i]),dstY(i)-(W.cut[i]===2?15:0),wireU[i]),lab:'b'};}
@@ -94,7 +93,6 @@ const charPath=(t,n)=>{const [x,y,w,h]=SIGN(t),D=PARTS[t],m=11,d=k=>(n&&n.p.d||{
   bitcrusher:()=>{const L=2**d('bits'),N=Math.max(4,Math.round(30-26*Math.log(d('step'))/Math.log(90)));let s='';for(let i=0;i<N;i++){const v=.08+.84*Math.round((.5+.5*Math.sin(6.283*(i+.5)/N))*L)/L;s+=(i?'V'+Y(v):`M${X(0)} ${Y(v)}`)+'H'+X((i+1)/N);}return s;},
   distortion:()=>plot(u=>{const v=(2*u-1)*d('drive')/100,q=o==='wrap'?((v+1)%2+2)%2-1:o==='soft'?Math.tanh(v):clamp(v,-1,1);return .5+q*.46;},160),
   format:()=>o===3?`M${X(.12)} ${Y(.25)}L${X(.88)} ${Y(.75)}M${X(.12)} ${Y(.75)}L${X(.88)} ${Y(.25)}m-14-4l14 4-7 12M${X(.88)} ${Y(.75)}l-14 4m14-4l-7-12`:plot(u=>{const v=2*u-1,k=o===1?12:40;return .5+.46*(o?Math.sign(v)*Math.log(1+k*Math.abs(v))/Math.log(1+k):v);},60),
-  input:()=>{const N=2+Math.round(d('size')/100*30);let s='';for(let i=0;i<N;i++){const v=.5+.42*Math.sin(6.283*(i+.5)/N);s+=(i?'V'+Y(v):`M${X(0)} ${Y(v)}`)+'H'+X((i+1)/N);}return s;},
   mixer:()=>{const a=x+w/2-34,b=y+h/2-28;return `M${a} ${b}h44v36h-44ZM${a+24} ${b+20}h44v36h-44Z`;},
   feedback:()=>{const cx=x+w/2,cy=y+h/2,q=30;return `M${cx+q*.87} ${cy-q*.5}A${q} ${q} 0 1 0 ${cx+q} ${cy+q*.2}M${cx+q*.87+3} ${cy-q*.5-17}v18h-18`;}}[t]||(()=>''))();};
 const signSVG=(t,n)=>{const [x,y,w,h]=SIGN(t);return R(x,y,w,h,'a-y')+(t==='mixer'&&n&&n.p.b&&typeof media!=='undefined'?`<image x="${x+3}" y="${y+3}" width="${w-6}" height="${h-6}" preserveAspectRatio="xMidYMid slice" class="ith" data-s="b"/>`:`<g class="ink"><path class="a-line chr" d="${charPath(t,n)}"/></g>`);};
@@ -142,7 +140,7 @@ const Art=(function(){
   osc:n=>rack('osc',n,wave(t=>Math.sin(t*19),12,28.2),circ(98,22,9.2,'y')+ink(glyph(n&&n.p.wave||'sine',98,22,5.6)),4),
   amp:n=>rack('amp',n,wave(t=>Math.max(-.7,Math.min(.7,Math.sin(t*13)*1.6)),14,28.2),ln('M78 28.200H89M107 28.200H118')+`<path class="a-y" d="M89 19L107 28.200L89 37.400Z"/>`,3),
   modulator:n=>rack('modulator',n,wave(t=>Math.sin(t*38)*Math.sin(t*6.3),13,28.2),circ(98,22,9.2,'y')+ink(modSign(n&&n.p.mode||'×',98,22,5.2)),4),
-  ...Object.fromEntries(['delay','filter','reverb','flanger','compressor','bitcrusher','distortion','input','format','waveform','mixer','feedback'].map(t=>[t,n=>pedal(t,n)])),
+  ...Object.fromEntries(['delay','filter','reverb','flanger','compressor','bitcrusher','distortion','format','waveform','mixer','feedback'].map(t=>[t,n=>pedal(t,n)])),
   hex:()=>r(1.6,4.8,116.8,70.4)+[0,1,2,3].map(q=>['FF','D8','3A','7C'].map((_,c)=>`<text class="a-txt" x="${9+c*27}" y="${22+q*15.500}">${['FF','D8','FF','E0','3A','7C','E1','09','00','4F','11','A2','C4','00','7F','38'][q*4+c]}</text>`).join('')).join(''),
   out:()=>r(10,3,100,64,'body',2)+r(16,9,88,46,'screen')+r(46,67,28,4)+r(34,71,52,5),
   in:()=>r(12,3,96,74,'body',3)+r(22,12,76,50,'screen')
