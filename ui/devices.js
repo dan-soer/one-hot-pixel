@@ -82,5 +82,5 @@ const Frank=(function(){
  function draw(q,hit){if(!q||!outer[q.outer])q=build(q&&q.s||1);const g=(k,s)=>hit?`<g class="fk" data-fk="${k}">${s}</g>`:s,O=outer[q.outer],[x,y]=O.c;
   return g('a',G(...O.a,at[q.a]()))+g('b',G(...O.b,at[q.b]()))+g('outer',O.d())+g('inner',G(x,y,0,inner[q.inner](),.92))+g('lens',G(x,y,0,lens[q.lens]()));}
  const svg=(q,cls='art',hit)=>`<svg class="${cls}" viewBox="-4 -24 128 106">${draw(q,hit)}</svg>`;
- return {build,swap,draw,svg,KIT,WHAT,at:q=>outer[q.outer]};
+ return {build,swap,draw,svg,KIT,WHAT,at:q=>outer[q.outer],edge:()=>[0,120]};
 })();

@@ -1,8 +1,8 @@
-/* The measuring screens over the picture: histogram, vectorscope and audio wave.
+/* The measuring screens below the picture: histogram, vectorscope and audio wave.
    Each one draws the bytes of the finished picture into a canvas of its own. */
 const Scopes=(function(){
  const LIST=[['hist','Histogram','G','How many pixels are dark, medium and bright, for red, green and blue.'],['vector','Vectorscope','V','The colours of the picture as a cloud. The further out, the stronger the colour.'],['wave','Audio Wave','A','The bytes of the picture as the sound they would make, from the first to the last.']];
- const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+ const css=k=>getComputedStyle(document.getElementById('scopes')).getPropertyValue(k).trim();
  function fit(c){const r=c.getBoundingClientRect(),q=devicePixelRatio||1,w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));if(c.width!==w*q||c.height!==h*q){c.width=w*q;c.height=h*q;}const x=c.getContext('2d');x.setTransform(q,0,0,q,0,0);x.clearRect(0,0,w,h);return [x,w,h];}
  const dots=(x,a,b,c,d)=>{x.setLineDash([1,3]);x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke();x.setLineDash([]);};
  const D={

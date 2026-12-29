@@ -15,6 +15,6 @@ fromMac('blue',{});await idle();await shot('12-blue-dark');DB.openPart(at('clock
 fromMac('light',{});await idle();await shot('14-blue-light');fromMac('black',{});fromMac('image',{});await idle();await shot('15-black-light');
 DB.setShelf('dev');await idle();await right('#stage');await shot('16-menu');el('#menu').hidden=true;
 await Mac.send({do:'size',w:960,h:600});await idle();await shot('17-small');ok(document.documentElement.scrollWidth<=innerWidth&&innerWidth===960,'fits the smallest window');
-{const R=el('#lineR');ok(R.scrollWidth<=R.clientWidth+1,'all symbols fit on the line',R.scrollWidth+' '+R.clientWidth);}
+{const k=[...document.querySelectorAll('#line .bk')].map(b=>b.getBoundingClientRect());ok(k.length===16&&k.every(r=>r.right<=961&&r.width>=25),'all buttons fit on the bar',k.map(r=>Math.round(r.right)).join());}
 fromMac('about',{});await wait(200);await shot('18-about');
 await done();
