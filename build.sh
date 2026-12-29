@@ -10,7 +10,7 @@ archs=(arm64 x86_64); [[ "${1:-}" == test ]] && archs=($(uname -m))
 for a in $archs; do xcrun swiftc -swift-version 5 $flags -target $a-apple-macos14.0 $src -o "$tmp/$a" & done; wait
 lipo -create $tmp/${^archs} -output "$app/Contents/MacOS/OneHotPixel"
 cp shell/Info.plist "$app/Contents/"; cp shell/AppIcon.icns "$app/Contents/Resources/"
-cp -R ui "$app/Contents/Resources/ui"; rm -f "$app"/Contents/Resources/ui/fonts/*.otf(N)   # the first fonts may not be handed on
+cp LICENSE "$app/Contents/Resources/"; cp -R ui "$app/Contents/Resources/ui"; rm -f "$app"/Contents/Resources/ui/fonts/*.otf(N)   # the first fonts may not be handed on
 [[ "${1:-}" == test ]] && plutil -replace CFBundleIdentifier -string local.databand2001.test "$app/Contents/Info.plist"
 xattr -cr "$app"; codesign --force --sign - "$app"
 mkdir -p build; rm -rf "build/$name.app"; ditto "$app" "build/$name.app"

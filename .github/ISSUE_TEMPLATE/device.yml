@@ -1,0 +1,28 @@
+name: Share your Frankenstein device
+description: Show what you built and let others play with it.
+title: "Device: "
+labels: [device]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: What is it called?
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The device
+      description: Right-click the .dbdevice file in the Finder, choose Compress, and drop the .zip here. A device never contains your pictures.
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: What does it do to a picture?
+      description: Drop one or two results here. Only pictures you are allowed to show.
+  - type: textarea
+    id: story
+    attributes:
+      label: How did you build it?
+      description: Which parts, what did you break, is it based on somebody else's device?

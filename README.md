@@ -1,63 +1,58 @@
-# One Hot Pixel
+<p align="center"><img src="docs/images/icon.png" width="128" alt="Icon of One Hot Pixel: a flame with one missing pixel"></p>
+<h1 align="center">One Hot Pixel</h1>
+<p align="center"><b>Not image editing but data editing.</b><br>
+Enjoy databending without having to destroy your parents' old cameras.<br>
+Experiment and share your Frankenstein devices.</p>
+<p align="center">
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-ffbc00" alt="Licence: GPL 3.0"></a>
+<img src="https://img.shields.io/badge/macOS-14%2B-555" alt="macOS 14 or later">
+</p>
 
-Build a small digital camera on a workbench, damage it, and send pictures through.
+![A home-made device on the workbench, and the picture it bends](docs/images/device.png)
 
-- `./build.sh` makes `build/One Hot Pixel.app` (Apple and Intel Macs, macOS 14 or later). Needs Xcode.
-- `./tests/run.sh` drives the real window, in the background, and saves screenshots to `build/test-out/`.
-- `./tests/run.sh speed` measures how fast the window reacts. A click should show within 25 ms.
-- `./release.sh` packs `build/One Hot Pixel.dmg` and says what still stands in the way of publishing it. `SIGN` and `NOTARY` (explained in the file) sign it with a developer account and have Apple check it.
+One Hot Pixel is a Mac app. You build a small digital camera on a workbench, damage its parts, and send pictures and clips through. Every fault changes the real bytes of your picture, nothing is painted on. Your original files are never changed.
 
-| Folder | Contents |
+## What you can do
+
+| | |
 |---|---|
-| `shell/` | the Mac side: window, menus, dialogs, files. `Store.swift` keeps unsaved work and the shelf of devices, `Film.swift` reads and writes clips |
-| `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder. `scene.js` opens pictures and draws the test pictures |
-| | `project.js` saves and opens projects and brings back unsaved work, `check.js` reads files from strangers: only what a camera can have gets through |
-| `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and the heat on the sensor (they only move or take away what the picture has, nothing is painted on), `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
-| | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks, `rewire.js` lets you plug wires inside a part in elsewhere. `glue.js` connects them |
-| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts, `manual.js` the manual, `flame.js` the logo that flickers |
-| `tools/` | `logo/` holds the drawings of the logo and the app icon (one each for large, small and 16 px), `read-me-first.txt` goes into the package |
-| `tests/` | the test run and its test-only additions |
+| ![The CCD sensor, opened up](docs/images/sensor.png) | **Open a part and break it.** Scratch or heat the sensor, turn its dials, plug its wires in somewhere else. Right-click repairs. |
+| ![The video chip with one full picture taken out](docs/images/datamosh.png) | **Datamosh clips.** Take a full picture out of the video chip, and the old one is pushed around by the new movement. |
+| ![The Damage view with histogram, vectorscope and audio wave](docs/images/damage.png) | **See only the damage.** Everything else becomes transparent, and that is how you can export it too. |
 
-## Fonts
+- **Devices:** save a few parts, or the whole camera, as a device and hand it on as a file. It never contains your pictures.
+- **Variants:** every visit to a part that changes something is kept. Go back to any of them and branch off.
+- **Signals:** plug an oscillator into a dial, a wire or a clock.
+- **Export:** PNG, MP4, ProRes, whole folders, or the raw damaged file.
+- **Offline:** the app itself never goes online.
 
-Kode Mono for labels, Schibsted Grotesk for text, JetBrains Mono for numbers. All three are under the SIL Open Font License, their licences lie beside them in `ui/fonts/` and go into the app.
+## Build it
 
-## The first name
+There is no download yet. You need a Mac with macOS 14 or later and Xcode.
 
-The app was called databand2001.00. Projects ending in `.databand` still open and are saved in their place. The bundle identifier and the inner `databand://` address keep the old name so that settings survive, and so does the first word of every project file. Whoever has an Application Support folder `databand2001.00` keeps using it, because unsaved work names its files by their full path.
+```bash
+git clone https://github.com/dan-soer/one-hot-pixel.git
+cd one-hot-pixel
+./build.sh
+open "build/One Hot Pixel.app"
+```
 
-## Glass
+Then drop a picture, a folder or a clip on the window. Hold ⌥ over anything to read what it does. The whole manual is under `Help > Manual`.
 
-`View > Glass Workbench` and `Glass Digital Side` let the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
+## Take part
 
-## Projects and devices
+Share a device, report a bug or suggest a part: [open an issue](https://github.com/dan-soer/one-hot-pixel/issues/new/choose). If you want to change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and [how it works](docs/how-it-works.md).
 
-A project (`.ohp`) is one file: the pictures as they were opened, then all variants and the bench as JSON, then 16 bytes with the version. It holds the whole folder up to 300 MB, above that only the pictures some variant uses. A device (`.dbdevice`) is JSON: parts, damage, creator, note and what it is based on, never a picture. Both carry a version number.
+If One Hot Pixel saved an old camera, you can [buy us a coffee ☕](https://buymeacoffee.com/dan.soer).
 
-Unsaved work is written every 1.5 seconds to `~/Library/Application Support/One Hot Pixel/Recovery` and comes back by itself after a crash. If bringing it back crashes the app as well, it asks the next time. The devices of the shelf lie in `Devices` beside it.
+## Who made it
 
-## Keyboard
+Created by [faroschaefer](https://github.com/faroschaefer) and [dan-soer](https://github.com/dan-soer), with the help of Claude.
 
-Tab goes over the parts, the open drawer, the buttons of the bar and, inside a part, its controls. Enter does what a click does, the arrow keys turn (with Shift ten times as fast), Delete repairs. Scratching, heating and plugging wires in elsewhere need the pointer.
+## Licence
 
-## Exporting
+The code is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and pass it on, also for money, as long as whoever gets it from you also gets the source under the same licence. It comes without any warranty.
 
-`Export Picture` writes what you see as PNG. `Export Damage` writes only what the Damage view shows at its threshold, everything else transparent; for a clip as ProRes 4444, and for a whole folder too. The threshold counts per cell of a large picture, as in the view, so the file has the same shapes. `Export Raw File` writes the bytes as they leave the camera: a damaged JPEG if the last part is a memory part, otherwise plain RGB pixels with the measures in the name. `Export Folder` sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
+**The name "One Hot Pixel" and the logo are not part of that.** They stay with the authors: `tools/logo/`, `shell/AppIcon.icns`, `docs/images/icon.png` and the flame drawn in `ui/flame.js`. If you publish a changed version, give it another name and another logo.
 
-Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size. The exported raw file is written in one piece so other programs can open it, and its stripes land in other places. Other programs also give up on damage earlier than our own reader.
-
-## Clips
-
-MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. `Export Clip` writes H.264 (MP4), `Export Clip as ProRes` a MOV, both at sensor size. A frame that can no longer be read repeats the one before.
-
-The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. Fingers up is more, whichever way the Mac scrolls. All damage on it happens at that resolution; the finished picture keeps its size. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
-
-## Large pictures
-
-The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless changed, 24 at most). Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
-
-`tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
-
-`ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. The licences of jpeg-js and of the encoder it builds on are in `ui/JPEG-LICENSE.txt`.
-
-The app itself never goes online. The coffee link in the window for saving a device opens in your browser, and only when you click it; its address is fixed in `shell/main.swift`.
+Pictures you make with the app are yours. Fonts and some JPEG parts come from others, see [THIRD-PARTY.md](THIRD-PARTY.md).

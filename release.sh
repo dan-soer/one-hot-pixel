@@ -10,7 +10,7 @@ open=()
 if [[ -n "${SIGN:-}" ]]; then codesign --force --options runtime --timestamp --sign "$SIGN" "$a"
 else codesign --force --options runtime --sign - "$a"; open+=("Not signed by a developer account, macOS will warn whoever downloads it. Read Me First.txt explains what to do."); fi
 codesign --verify --strict "$a"
-ln -s /Applications "$tmp/d/Applications"
+ln -s /Applications "$tmp/d/Applications"; cp LICENSE "$tmp/d/Licence.txt"
 [[ -n "${SIGN:-}" ]] || cp tools/read-me-first.txt "$tmp/d/Read Me First.txt"   # how to open an app macOS does not know
 dmg="$tmp/$name.dmg"; hdiutil create -quiet -volname "$name" -srcfolder "$tmp/d" -format UDZO -fs HFS+ "$dmg"
 if [[ -n "${SIGN:-}" ]]; then codesign --timestamp --sign "$SIGN" "$dmg"

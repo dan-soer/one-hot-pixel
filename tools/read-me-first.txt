@@ -26,3 +26,4 @@ Your original files are never changed. The app does not connect to the internet.
 
 
 Created by faroschaefer and dan.soer, with the help of Claude.
+Free software under the GNU General Public License, version 3. See Licence.txt.

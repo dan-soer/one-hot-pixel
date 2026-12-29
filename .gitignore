@@ -1,4 +1,4 @@
 build/
 .DS_Store
-design-round5/
+# fonts that may not be handed on
 ui/fonts/*.otf

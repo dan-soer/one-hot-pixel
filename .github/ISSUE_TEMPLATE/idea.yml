@@ -1,0 +1,16 @@
+name: An idea
+description: A new part, a new fault, something that could be simpler.
+title: "Idea: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    id: real
+    attributes:
+      label: What would it do to the bytes?
+      description: For a new part or fault. Where does it sit in a real camera?
