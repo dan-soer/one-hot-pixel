@@ -14,6 +14,8 @@ const pinch2=async(x,y,to)=>{const t=document.elementFromPoint(x,y),ev=(k,s)=>t.
 const apart=(a,b)=>{let m=a.length===b.length?0:999;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-b[i]));return m;};
 /* until an element has come to rest: how long the bench takes to move depends on how busy the Mac is */
 const still=async q=>{let a='',same=0;for(let i=0;i<60&&same<3;i++){const e=el(q),b=e?mid(e).map(Math.round).join():'';same=b&&b===a?same+1:0;a=b;await wait(50);}};
+/* scrolling reaches the page by a way of its own and comes late on a busy Mac */
+const until=async(f,ms=4000)=>{for(const t=performance.now();!f()&&performance.now()-t<ms;)await wait(40);return f();};
 const errs=[];addEventListener('error',e=>errs.push(e.message+' '+(e.filename||'')+':'+e.lineno));addEventListener('unhandledrejection',e=>errs.push(String(e.reason&&e.reason.stack||e.reason)));
 addEventListener('securitypolicyviolation',e=>errs.push('CSP '+e.violatedDirective+' '+e.blockedURI));
 const done=async()=>{ok(!errs.length,'no script errors',errs.join(' | '));await say(fails?`${fails} FAILED`:'ALL PASSED');};
