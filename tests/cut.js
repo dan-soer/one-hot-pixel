@@ -11,7 +11,7 @@ DB.dmgT=25;await wait(100);hush();fromMac('exportCut',{});ok(await said(/^Saved/
 DB.dmgT=7;DB.openPart(at('clock').id);await full();hush();fromMac('exportCut',{});await said(/^Saved/);await check($('toast').textContent.slice(6,-1),'with a part open it is the damage of that part');DB.leave();await full();
 {const e=S.edges,p=S.patch;S.edges=[{id:'e900',from:at('in').id,to:at('out').id,port:0}];S.patch=[];DB.done();await full();window._e=[e,p];}hush();fromMac('exportCut',{});ok(await said(/No damage is above/),'nothing to see is not saved',$('toast').textContent);[S.edges,S.patch]=window._e;DB.done();await full();
 fromMac('image',{});await full();hush();await tap(exportBtn());await choose('This Picture');ok(await said(/^Saved .*_ohp( 2)?\.png/),'in the other views the picture',$('toast').textContent);
-hush();fromMac('open',{});await wait(500);await full();fromMac('damage',{});await full();ok(sensorSize().w>result.damage.width,'a large picture is seen in cells');hush();fromMac('exportCut',{});await said(/^Saved/);await check('photo_damage.png','its file has the full size and the same shapes');
+hush();await openMine();await full();fromMac('damage',{});await full();ok(sensorSize().w>result.damage.width,'a large picture is seen in cells');hush();fromMac('exportCut',{});await said(/^Saved/);await check('photo_damage.png','its file has the full size and the same shapes');
 hush();DB.exportNow('cut','all');ok(await said(/^(Saved|Nothing)/),'folder',$('toast').textContent);
 /* a clip: every frame with its holes, as ProRes 4444 */
 await testClip();if(ui.view!=='damage')fromMac('damage',{});await full();ok(true,'a clip');

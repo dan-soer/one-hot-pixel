@@ -21,6 +21,8 @@ const synth={kind:'rgb',width:90,height:60,order:'interleaved',bytes:Uint8Array.
 const oldDevice=(ports,extra={})=>({nodes:[{id:'n1',type:'in',p:{seed:0}},{id:'n2',type:'sensor',p:{seed:5,...extra}},{id:'n3',type:'out',p:{seed:0}},...ports.map((p,i)=>({id:'i'+i,type:'osc',p:{seed:0,wave:['triangle','square','saw'][i%3],d:{freq:3+i*4,phase:40*i,level:60,swing:.6}}}))],edges:[{id:'e1',from:'n1',to:'n2',port:0},{id:'e2',from:'n2',to:'n3',port:0}],patch:ports.map((p,i)=>({id:'c'+i,from:'i'+i,to:'n2',port:p}))});
 const through=async g=>(await Engine.run(g,{exp:1,source:async()=>({key:'synth',pkt:synth})})).rgb.bytes;
 const sum=b=>{let a=0,c=1;for(const v of b){a=(Math.imul(a,31)+v)|0;c=(c+(a>>>3))|0;}return (a>>>0)+'/'+(c>>>0);};
+/* opens what the test was given, and waits until it is in the camera in place of the samples */
+const openMine=async()=>{await fromMac('open',{});for(let i=0;i<500&&(Folder.list.some(e=>e.gen)||!Folder.list.some(e=>e.id===S.file));i++)await wait(20);await idle();};
 /* a short clip drawn by the app, where every frame and the change of scene are known. Older projects have it too */
 const testClip=async()=>{const c=media.find(m=>m.gen&&m.frames>1);if(!Folder.list.includes(c)){await Mac.send({do:'answer',text:'drop'});fromMac('new',{});await wait(400);Folder.own([...Folder.list.filter(e=>!e.clip),c]);}await DB.showPic(c);};
 const exportBtn=()=>[...document.querySelectorAll('#stage button')].find(b=>b.textContent==='Export…');

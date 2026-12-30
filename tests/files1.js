@@ -12,7 +12,7 @@ const SET=[['in',{mp:12}],['sensor',{marks:[{k:'scratch',pts:[[.2,.3],[.5,1.1]],
   const r=await Engine.run(q,{exp:1,width:90,height:60,source:async()=>({key:'fz',pkt:synth}),media:()=>null});if(!r.ok&&r.kind==='error')wrong.push(i+' '+r.msg);const old=S;S=q;try{q.nodes.forEach(n=>{nearSVG(n);Art.inner&&Art.inner(n.type,n);damage(n);});}catch(e){wrong.push(i+' draws '+e.message);}S=old;}
  ok(through1>40&&refused>20&&!wrong.length,'260 spoiled cameras are refused or cleaned, '+through1+' cleaned',wrong.slice(0,6).join(' | ')+' '+refused);}
 /* work with own pictures: variants, a picture B, a device */
-await fromMac('open',{});await idle();await wait(300);await full();ok(!edited(),'looking at a picture is no work yet');
+await openMine();await full();ok(!edited(),'looking at a picture is no work yet');
 {const b=DB.addPart({type:'buffer'});await idle();b.p.b=Folder.list[2].id;b.p.z={residual:3,overflow:2};DB.done();await full();}
 DB.openPart(at('adc').id);await idle();at('adc').p.z={gain:2,codes:1};at('adc').p.live={noise:1};DB.done();await idle();DB.leave();await full();
 ok(edited()&&await kept(),'work in progress is kept at once');

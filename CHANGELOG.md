@@ -6,7 +6,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Added
 
-- Five photos and a clip of 27 seconds come with the app, in place of the drawn test pictures. Projects made with those still open
+- Five photos and a clip of 13 seconds come with the app, in place of the drawn test pictures. Projects made with those still open
 - A short introduction of five pages, the last one with all shortcuts. It opens the first time the app starts, later with the ? button
 - `Delete` for a variant, with a right click. Undo brings it back
 - `Save Changes` for a device you opened up and changed. The old one goes to the Trash

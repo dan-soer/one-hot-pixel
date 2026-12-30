@@ -1,7 +1,7 @@
 // A folder of mixed pictures through the camera, one of them no longer readable, and the raw damaged file.
 await idle();const said=async re=>{for(let i=0;i<500&&!re.test($('toast').textContent);i++)await wait(40);return re.test($('toast').textContent);},full=async()=>{await wait(60);await idle();for(let i=0;i<400&&!result.exact;i++)await wait(20);},list=async name=>(await Mac.send({do:'list',name})||[]).map(t=>t.normalize('NFC')),bytes=async name=>{const l=await Mac.send({do:'peek',name});return Mac.read(l[0]);},same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const dots=async f=>{const b=await createImageBitmap(f),c=Scene.mk(b.width,b.height);c.getContext('2d').drawImage(b,0,0);return Scene.rgbOf(c);};
-fromMac('open',{});await wait(400);await full();
+await openMine();await full();
 ok(Folder.list.length===5&&Folder.list.map(e=>e.name.normalize('NFC')).join()==='b 2.jpg,b 2.png,b 10.png,broken.jpg,ü.heic','the folder shows its pictures, also the broken one',Folder.list.map(e=>e.name).join());
 /* look for a defect in the flash that costs exactly one of the four their header */
 at('clock').p.z={crystal:2};const good=Folder.list.filter(e=>e.name!=='broken.jpg'),states=async()=>{const o=[];for(const e of good){await Folder.need(e.id);const g=clone(S);g.file=e.id;o.push(await Render.run('back',g,'exact',{}));}return o;};
