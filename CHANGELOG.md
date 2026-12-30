@@ -31,6 +31,9 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 - The screens of the Clock generator, the A/D converter and the Bitcrusher follow their dials
 - A loose wire hangs, so it no longer looks repaired
 - Dials that do nothing right now are grey and stay put
+- The numbers in Scopes can be scrolled, from the first to the last
+- The logo and the name stand on the plate between the keys below the picture
+- Thinner lines on the devices, and no patches behind the names on the bench
 - While a part is open, signal cables that run across it are faint and take no clicks
 - Names on the bench stand above the cables
 - What you damage breaks apart: into two pieces, then three, then one goes missing

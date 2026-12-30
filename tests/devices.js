@@ -24,7 +24,7 @@ ok(DB.devs[0].name==='Fog'&&DB.devs[0].dev.by==='Mira <b>'&&/echoes/.test(DB.dev
 fromMac('saveDevice',{});await wait(100);ok($('fkBy').value==='Mira <b>'&&!$('fkNote').value,'the creator is remembered, the note is not');await key('\u001b',{code:53});
 /* Opt over a device, in the drawer and on the bench */
 const over=async(e,on=true)=>{const [a,b]=mid(e);dispatchEvent(new PointerEvent('pointermove',{clientX:a,clientY:b}));DB.setAlt(true);await wait(60);const t=$('card').hidden?'':$('card').textContent,bad=!!$('card').querySelector('img,b');DB.setAlt(false);return [t,bad];};
-{const u=[...document.querySelectorAll('#shelf .usb .bt')];ok(u.map(b=>b.textContent).join()==='Save as Device…,Import Device…'&&u.every(b=>b.offsetHeight>=36&&b.offsetWidth>120),'saving and importing are plain to see in the drawer',u.map(b=>b.textContent+b.offsetWidth).join());}
+{const u=[...document.querySelectorAll('#shelf .usb .bt')];ok(u.map(b=>b.textContent).join()==='Save as Device…,Import Device…'&&u.every(b=>b.offsetHeight<=28)&&u[0].getBoundingClientRect().left>$('shelf').getBoundingClientRect().right-160,'saving and importing are small and stand on the right',u.map(b=>b.textContent+b.offsetWidth).join());}
 {const [t,bad]=await over('#shelf .item');ok(/Fog/.test(t)&&/Mira <b>/.test(t)&&/"echoes" <img/.test(t)&&!bad,'Opt in the drawer shows creator and note, as plain text',t);}
 const w=DB.addPart({dev:{...A[1].dev,name:'Wave'}});await idle();DB.whole(1);await wait(200);{const [t]=await over(`#parts [data-id="${w.id}"] .dv`);ok(/Claude/.test(t)&&/oscillator/.test(t),'and on the bench',t);}
 /* the shadow on the bench is measured as soon as the bench rests, also after a zoom, and stays when the part is drawn again */
