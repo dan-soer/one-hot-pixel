@@ -19,6 +19,8 @@ const Bytes=(function(){
     every c-th pixel of every c-th row, pass (1,0) the pixels beside them, and so on. Each pass is a picture of the size
     the parts know, so a fault looks the same at 1 and at 24 megapixels, and no detail is lost. */
  const REF=540000;
+ /* megapixels of the sensor. 0: the picture's own size, for a clip at most 3. Cameras from before that say nothing had 3 */
+ const mega=(mp,clip)=>mp===0?clip?3:24:mp??3;
  function plan(W,H,mp){const px=W*H,lim=Math.min(mp||24,24)*1e6;
   if(px<=lim){const q=Math.sqrt(px/REF);if(q<1.5)return {w:W,h:H,cell:1};
    /* full size: no resampling, at most a few pixels at the edge fall away. Take the number of passes that loses least */
@@ -39,5 +41,5 @@ const Bytes=(function(){
   each(w,h,t,W,H,(i,x,y)=>{if(y>=h||x>=w)return;const n=Math.min(8,w-x);if(!same)i=((i/3/W|0)%p.height*p.width+i/3%W%p.width)*3;for(let k=0,j=(y*w+x)*3;k<n;k++,i+=3,j+=3){o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}});return {...p,bytes:o,width:w,height:h};}
  /* every line of eight pixels: where it lies in the tiled picture, and where in the real one */
  function each(w,h,t,W,H,f){for(let y=0,i=0;y<H;y++)for(let b=0;b<W/8;b++,i+=24){const m=b/(t*t)|0,k=b%(t*t);f(i,(m*t+k%t)*8,((y>>3)*t+(k/t|0))*8+(y&7));}}
- return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,planes,raster,resize,plan,thin,passes};
+ return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,planes,raster,resize,mega,plan,thin,passes};
 })();

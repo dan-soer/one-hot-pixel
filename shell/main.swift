@@ -66,22 +66,25 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         config.setURLSchemeHandler(self, forURLScheme: "databand")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "databand")
         #if TESTING
-        let split = 0.0, look = "dark", ink = "black", creator = "''", glass = ""
+        let split = 0.0, look = "dark", creator = "''", glass = false, intro = Test.env["DB_INTRO"] != nil
         #else
         let split = UserDefaults.standard.double(forKey: "Split")   // width of the bench, 0 as designed
         let look = UserDefaults.standard.string(forKey: "Look") ?? "auto"   // auto follows the Mac
         let name = UserDefaults.standard.string(forKey: "Creator") ?? ""   // who signs the devices
         let creator = (try? JSONEncoder().encode(name)).flatMap { String(data: $0, encoding: .utf8) } ?? "''"
-        let ink = UserDefaults.standard.string(forKey: "Ink") == "blue" ? "blue" : "black"
-        let glass = ["left", "right"].filter((UserDefaults.standard.string(forKey: "Glass") ?? "").components(separatedBy: " ").contains).joined(separator: " ")
+        let glass = ["on", "left"].contains((UserDefaults.standard.string(forKey: "Glass") ?? "").components(separatedBy: " ")[0])   // the workbench lets the desktop through
+        let intro = !UserDefaults.standard.bool(forKey: "Introduced")   // the introduction opens by itself once
         #endif
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         dress(look)
         let theme = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startInk='\(ink)';window.startGlass='\(glass)';window.startPlain=\(plain);window.startCreator=\(creator)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            source: "window.startTheme='\(look)';window.startSplit=\(split);window.startGlass=\(glass);window.startPlain=\(plain);window.startCreator=\(creator);window.startIntro=\(intro);window.startVersion='\(version)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let frame = NSRect(x: 0, y: 0, width: 1360, height: 820)
         BenchView.fullRate(config.preferences)
+        #if !TESTING   // a test never takes the screen away from whoever works on this Mac
         config.preferences.isElementFullscreenEnabled = true
+        #endif
         web = BenchView(frame: frame, configuration: config)
         web.navigationDelegate = self
         web.dropped = { [weak self] in self?.hand($0) }
@@ -103,7 +106,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         for v in [pane, web!] { v.frame = whole.bounds; v.autoresizingMask = [.width, .height]; whole.addSubview(v) }
         pane.material = .hudWindow; pane.blendingMode = .behindWindow; pane.state = .active; pane.isHidden = true
         window.contentView = whole
-        if !glass.isEmpty, !plain { clear(true) }
+        if glass, !plain { clear(true) }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.ready else { return }
             self.call("plain", ["on": self.plain])
@@ -120,6 +123,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         web.load(URLRequest(url: URL(string: "databand://app/index.html")!))
         window.makeFirstResponder(web)
         #if TESTING
+        // never seen and never in the way: the page draws as if it were in view, pictures of it come from the page itself
+        window.alphaValue = 0; window.ignoresMouseEvents = true; window.hasShadow = false
+        window.collectionBehavior = [.transient, .ignoresCycle]
         window.orderBack(nil)
         #else
         window.makeKeyAndOrderFront(nil)
@@ -260,12 +266,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         if kind == "device" {
             p.message = "Open a device file"
             p.allowedContentTypes = [UTType(filenameExtension: "dbdevice"), .json].compactMap { $0 }
-        } else if kind == "folder" {
-            p.message = "Open a folder of pictures"
-            p.canChooseFiles = false
-            p.canChooseDirectories = true
         } else {
-            p.message = "Open pictures, a folder of pictures, a film clip, a project or a device"
+            p.message = "Open pictures, a folder of pictures, a clip, a project or a device"
             p.allowedContentTypes = [.image, .movie] + (projectEndings + ["dbdevice"]).compactMap { UTType(filenameExtension: $0) }
             p.canChooseDirectories = true
             p.allowsMultipleSelection = true
@@ -543,6 +545,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         case "dropDevice": reply(store.trash(q["file"] as? String ?? ""), nil)
         case "state":
             page = q
+            // shortcuts without ⌘ are off while someone types or a window of the page is open, so that every letter reaches the field
+            for (i, key) in plainKeys { i.keyEquivalent = typing || page["box"] as? Bool == true ? "" : key }
             window.isDocumentEdited = q["edited"] as? Bool == true
             if let t = q["theme"] as? String {
                 paper = t == "light" ? .white : .black
@@ -554,8 +558,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             #if !TESTING
             if let l = q["look"] as? String { UserDefaults.standard.set(l, forKey: "Look") }
             if let c = q["creator"] as? String { UserDefaults.standard.set(c, forKey: "Creator") }
-            if let i = q["ink"] as? String { UserDefaults.standard.set(i, forKey: "Ink") }
-            if let g = q["glass"] as? String { UserDefaults.standard.set(g, forKey: "Glass") }
+            if let g = q["glass"] as? Bool { UserDefaults.standard.set(g ? "on" : "", forKey: "Glass") }
             if let s = q["split"] as? Double { UserDefaults.standard.set(s, forKey: "Split") }
             #endif
             reply(nil, nil)
@@ -566,6 +569,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             NSWorkspace.shared.open(URL(string: coffee)!)
             #endif
             reply(true, nil)
+        case "introduced":
+            #if TESTING
+            print("INTRODUCED")
+            #else
+            UserDefaults.standard.set(true, forKey: "Introduced")
+            #endif
+            reply(nil, nil)
         case "glide":
             web.glides = q["on"] as? Bool ?? true
             reply(nil, nil)
@@ -638,32 +648,37 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
 
     // MARK: menus
 
-    @objc func menuCommand(_ i: NSMenuItem) { if let c = i.representedObject as? String { call(c) } }
+    @objc func menuCommand(_ i: NSMenuItem) {
+        // a letter that is held down counts once. With ⌘ or ⌥ it may repeat, as for undo or the next picture
+        if let e = NSApp.currentEvent, e.type == .keyDown, e.isARepeat, i.keyEquivalentModifierMask.isEmpty { return }
+        // a plain key, not a click in the menu bar: see fromMac in ui/app.js
+        let clicked = [.leftMouseUp, .leftMouseDown, .rightMouseUp].contains(NSApp.currentEvent?.type)
+        let plain = !clicked && !i.keyEquivalent.isEmpty && i.keyEquivalentModifierMask.isEmpty
+        if let c = i.representedObject as? String { call(c, ["key": plain]) }
+    }
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         guard let c = i.representedObject as? String else { return true }
         guard ready, window.attachedSheet == nil else { return false }
+        // a window of the page is open: only what works while you type in it
+        if page["box"] as? Bool == true { return typing && ["undo", "redo", "selectAll"].contains(c) }
         switch c {
         case "undo", "redo": return typing || page[c] as? Bool ?? false
-        case "remove", "saveSelection": return !typing && page[c] as? Bool ?? false
-        case "exportFolder", "exportFolderRaw", "exportCutFolder": return page["several"] as? Bool ?? false && page["exporting"] as? Bool != true
-        case "exportClip", "exportClipPro", "exportCutClip": return page["clip"] as? Bool ?? false && page["exporting"] as? Bool != true
-        case "play": return page["clip"] as? Bool ?? false
+        case "remove": return !typing && page[c] as? Bool ?? false
+        case "play": return !typing && page["clip"] as? Bool ?? false
         case "prev", "next": return page["several"] as? Bool ?? false
-        case "big", "about", "home", "tidy", "shutter", "hist", "vector", "wave":     // single keys belong to the text while you type
+        case "big", "about", "home", "tidy", "shutter", "scopes", "hex", "intro", "tree", "folder":     // single keys belong to the text while you type
             i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
             return !typing
         case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
-        case "mp1", "mp3", "mp6", "mp12", "mp24": i.state = page["mp"] as? String == c ? .on : .off; return true
-        case "black", "blue": i.state = page["ink"] as? String == c ? .on : .off; return true
-        case "glassLeft", "glassRight":
-            i.state = (page["glass"] as? String ?? "").contains(c == "glassLeft" ? "left" : "right") ? .on : .off
+        case "glass":
+            i.state = page["glass"] as? Bool == true ? .on : .off
             i.toolTip = plain ? "Reduce transparency is on in System Settings, so nothing shows through." : nil
             return !plain
-        case "tree", "folder": i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off; return true
-        case "image", "compare", "damage", "relief", "hex": i.state = page["view"] as? String == c ? .on : .off; return true
+        case "image", "compare", "damage": i.state = page["view"] as? String == c ? .on : .off; return !typing
         default: return true
         }
     }
+    var plainKeys: [(NSMenuItem, String)] = []
     var typing: Bool { page["typing"] as? Bool ?? false }
 
     /// Open Recent. The Mac keeps the list itself, also for the Dock
@@ -691,7 +706,9 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         }
         func page(_ t: String, _ c: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: #selector(menuCommand(_:)), keyEquivalent: key)
-            i.target = self; i.representedObject = c; i.keyEquivalentModifierMask = mods; return i
+            i.target = self; i.representedObject = c; i.keyEquivalentModifierMask = mods
+            if mods.isEmpty, !key.isEmpty { plainKeys.append((i, key)) }
+            return i
         }
         func sys(_ t: String, _ s: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: Selector((s)), keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
@@ -701,26 +718,23 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
             .separator(), sys("Quit \(appName)", "terminate:", "q")])
         let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
         recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
-        _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), page("Open Folder…", "openFolder", "O"), recent, .separator(),
+        _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), recent, .separator(),
             page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
-            page("Previous Picture in Folder", "prev", "\u{F700}", .option), page("Next Picture in Folder", "next", "\u{F701}", .option), .separator(),
-            page("Export Picture…", "export", "e"), page("Export Damage…", "exportCut", "D"), page("Export Raw File…", "exportRaw", "E"),
-            page("Export Clip…", "exportClip", "E", [.command, .option]), page("Export Clip as ProRes…", "exportClipPro"), page("Export Damage as Clip…", "exportCutClip"),
-            page("Export Folder…", "exportFolder", "e", [.command, .option]), page("Export Damage of Folder…", "exportCutFolder"), page("Export Folder as Raw Files…", "exportFolderRaw"), .separator(), sys("Close", "performClose:", "w")])
+page("Export…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
             sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
-        let sizes = NSMenu(title: "Sensor Size"), sensor = NSMenuItem(title: "Sensor Size", action: nil, keyEquivalent: ""); sensor.submenu = sizes
-        [page("1 Megapixel", "mp1"), page("3 Megapixels", "mp3"), page("6 Megapixels", "mp6"), page("12 Megapixels", "mp12"), page("Size of the Picture, up to 24", "mp24")].forEach(sizes.addItem)
-        _ = menu("Device", [sensor, .separator(), page("Save Selection as Device…", "saveSelection"), page("Save Camera as Device…", "saveDevice", "s", [.command, .option]), page("Import Device…", "openDevice"), .separator(),
-            page("Repair All", "repairAll"), page("Shutter", "shutter", "s", [])])
-        _ = menu("View", [page("Image", "image", "1"), page("Compare", "compare", "2"), page("Damage", "damage", "3"), page("Relief", "relief", "4"), page("Bytes", "hex", "5"), .separator(),
-            page("Variants", "tree", "6"), page("Folder", "folder", "7"), .separator(),
-            page("Histogram", "hist", "g", []), page("Vectorscope", "vector", "v", []), page("Audio Wave", "wave", "a", []), .separator(),
-            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), page("Picture in Full Screen", "big", "f", []), page("Play or Pause", "play"), .separator(),
-            page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Black Ink", "black"), page("Blue Ink", "blue"), .separator(), page("Glass Workbench", "glassLeft"), page("Glass Digital Side", "glassRight"), .separator(),
+        _ = menu("Bench", [page("Shutter", "shutter", "s", []), page("Repair All", "repairAll"), .separator(),
+            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), .separator(),
+            page("Save as Device…", "saveDevice", "s", [.command, .option]), page("Import Device…", "openDevice")])
+        let looks = NSMenu(title: "Appearance"), appearance = NSMenuItem(title: "Appearance", action: nil, keyEquivalent: ""); appearance.submenu = looks
+        [page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Glass Workbench", "glass")].forEach(looks.addItem)
+        _ = menu("View", [page("Picture", "image", "1", []), page("Compare", "compare", "2", []), page("Damage", "damage", "3", []), page("Numbers", "hex", "4", []), .separator(),
+            page("Variants", "tree", "5", []), page("Folder", "folder", "6", []), page("Scopes", "scopes", "g", []), .separator(),
+            page("Previous Picture", "prev", "\u{F700}", .option), page("Next Picture", "next", "\u{F701}", .option), page("Play or Pause", "play"), .separator(),
+            page("Show Picture Only", "big", "f", []), appearance, .separator(),
             sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
         NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
-        NSApp.helpMenu = menu("Help", [page("How It Works", "about", "?", []), page("Manual", "manual")])
+        NSApp.helpMenu = menu("Help", [page("Introduction", "intro", "?", []), page("Manual", "manual")])
         return bar
     }
 }

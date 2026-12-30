@@ -10,7 +10,7 @@ class Stopped extends Error{get stopped(){return true;}}
 const gap=new MessageChannel(),turns=[];gap.port1.onmessage=()=>turns.shift()();
 const breathe=()=>new Promise(r=>{turns.push(r);gap.port2.postMessage(0);});
 /* j.size: 'exact' for the sensor size, or a number: a preview, 1 is one pass of the sensor */
-function ctx(j,stages){const s=j.s,m=media.get(s.file),I=s.nodes.find(n=>n.type==='in'),P=Bytes.plan(m.W0,m.H0,I.p.mp??3),exact=j.size==='exact',unit=exact?1:j.size,w=exact?P.w:Math.max(8,Math.round(P.w/P.cell*unit)),h=exact?P.h:Math.max(8,Math.round(P.h/P.cell*unit));
+function ctx(j,stages){const s=j.s,m=media.get(s.file),I=s.nodes.find(n=>n.type==='in'),P=Bytes.plan(m.W0,m.H0,Bytes.mega(I.p.mp,m.frames>1)),exact=j.size==='exact',unit=exact?1:j.size,w=exact?P.w:Math.max(8,Math.round(P.w/P.cell*unit)),h=exact?P.h:Math.max(8,Math.round(P.h/P.cell*unit));
  const F=m.frames||1,now=Math.min(F-1,s.frame||0),source=async(_,f=now)=>({key:m.id+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)});
  return {exp:s.exp,fps:m.fps||12,frame:now,frames:F,film:m.id,keys:F>1?Scene.reel(F,s.cuts).keys:[0],short:exact||j.play?0:16,width:w,height:h,cell:exact?P.cell:1,unit,stages,media:id=>media.get(id),source,pause:async()=>{await breathe();if(stopped.has(j.id))throw new Stopped();}};}
 /* how far each pixel was moved. One value per cell of a large picture: the pixel that was hit hardest */
@@ -27,8 +27,6 @@ async function work(j){
   if(!r.ok&&r.kind==='decode'&&c.frames>1&&!j.play&&!/rgb/.test(j.how))for(let k=c.frame-1;k>=0&&k>=c.frame-(c.short?6:240);k--){await c.pause();const q=await Engine.run({...j.s,frame:k},{...c,frame:k,stages:null});if(q.ok){r.last=q.rgb;o.held=k;break;}}
   const seen=r.ok?r.rgb:r.last;
   if(j.how==='rgb'){if(seen){o.raw=seen.bytes.slice();o.w=seen.width;o.h=seen.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
-  /* the bytes as they leave the camera. A large file is stored in tiles, which only this app understands, so it is written again in one piece */
-  if(j.how==='raw'){let q=r.out;if(q&&q.tile>1){const f=await Engine.run(j.s,{...c,flat:true,stages:null});q=f.out;}if(q){o.raw=q.bytes.slice();o.file=q.kind==='file';o.w=q.width;o.h=q.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   if(j.how==='cut'||j.how==='cutrgb'){const s=st[L.damage];let A=null,B=null;
    /* the opened part decides. If nobody can read what leaves it, the last readable state is shown, as without an opened part */if(s)try{B=Engine.toRGB(s.after);A=Engine.toRGB(s.before);o.ok=true;}catch(e){A=B=null;o.ok=false;}
    if(!A)B=seen;if(B){const q=cut(A||(await c.source(null,o.held??c.frame)).pkt,B,c.cell,L.above);o.any=q.any;o.w=B.width;o.h=B.height;if(j.how==='cutrgb')o.raw=q.px.data;else{const v=new OffscreenCanvas(o.w,o.h);v.getContext('2d').putImageData(q.px,0,0);o.blob=await v.convertToBlob({type:'image/png'});}}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}

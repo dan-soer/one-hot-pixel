@@ -3,17 +3,20 @@
    say how long the list is and which version wrote it. The list comes last, so a picture never has to wait in memory.
    Unsaved work is written to a safe place all the time, and comes back after a crash. shell/Store.swift keeps it. */
 const Project=(function(){
- const VERSION=1,FOLDER=300e6,enc=new TextEncoder(),MAGIC='databand';
+ /* 2: something in it is unknown to the first version, which would drop it without a word */
+ const VERSION=2,fresher=o=>{if(!o||typeof o!=='object')return false;if(Array.isArray(o))return o.some(fresher);if(o.type==='filter'&&o.p&&o.p.d&&o.p.d.b0!==undefined||o.type==='osc'&&o.p&&o.p.join)return true;
+  const end=(l,id,port)=>{const n=(l||[]).find(k=>k.id===id),m=String(port).match(/^([^.]+)\.(.+)$/);return n&&n.dev&&m?end(n.dev.nodes,m[1],m[2]):!!n&&n.type==='osc'&&port==='b';};
+  return Array.isArray(o.patch)&&o.patch.some(c=>c&&end(o.nodes,c.to,c.port))||Object.values(o).some(fresher);},vers=q=>fresher(q)?2:1,FOLDER=300e6,enc=new TextEncoder(),MAGIC='databand';
  let app=null,doc=null,saved=null,kept=null,busy=false,broke=false,timer=0,chain=Promise.resolve();const copied=new Set(),waits=[];
  /* one thing at a time. The Mac hears about it, so it does not quit in the middle */
  const begin=()=>{busy=true;broke=false;if(app)app.changed();},end=()=>{busy=false;waits.splice(0).forEach(f=>f());if(app)app.changed();};
- const walk=(s,f)=>{const go=n=>{if(n.p.b!=null){const v=f(n.p.b);if(v==null)delete n.p.b;else n.p.b=v;}if(n.dev)n.dev.nodes.forEach(go);};s.nodes.forEach(go);return s;};
+ const walk=(s,f)=>{const go=n=>{if(n.p.b!=null&&n.p.b!=='next'){const v=f(n.p.b);if(v==null)delete n.p.b;else n.p.b=v;}if(n.dev)n.dev.nodes.forEach(go);};s.nodes.forEach(go);return s;};
  /* everything there is, with the pictures as numbers. used: some state shows them; the others only lie in the folder */
  function collect(){const q=app.get(),items=[],at=new Map(),num=id=>{if(id==null)return null;if(!at.has(id)){const e=Folder.item(id);if(!e)return null;at.set(id,items.length);items.push(e);}return at.get(id);};
   q.list.forEach(e=>{const i=num(e.id);if(i!==null)items[i].inFolder=true;});const use=id=>{const i=num(id);if(i!==null)items[i].used=true;return i;};
-  const state=j=>{const s=JSON.parse(j);s.file=use(s.file);return walk(s,use);};
+  const state=j=>{const s=JSON.parse(j);if(Render.next(s.nodes))use(Folder.after(s.file)[0]);s.file=use(s.file);return walk(s,use);};
   const now=state(q.now),variants=q.variants.map(v=>({id:v.id,parent:v.parent,name:v.name,s:state(v.j)}));
-  return {items,json:{format:'databand project',version:VERSION,now,variants,cur:q.cur}};}
+  return {items,json:{format:'databand project',version:vers([now,variants]),now,variants,cur:q.cur}};}
  const record=e=>({name:e.name,...(e.gen?{gen:1}:{}),...(e.inFolder?{folder:1}:{}),...(e.clip?{clip:1,cuts:e.cuts}:{})});
 
  /* ---------- saving */
@@ -29,7 +32,7 @@ const Project=(function(){
      /* what can't be read is missing, the rest is saved all the same */if(id&&e.size&&pos-from===e.size){r.at=from;r.size=e.size;}else{r.left=1;lost.push(e.name);}continue;}
     let b;try{b=await (await e.get()).arrayBuffer();}catch(x){r.left=1;lost.push(e.name);continue;}
     r.at=pos;r.size=b.byteLength;pos+=b.byteLength;if(b.byteLength)await post('/piece/'+t.id,b);}
-   const j=enc.encode(JSON.stringify(q.json)),end=new Uint8Array(j.length+16),v=new DataView(end.buffer);end.set(j);v.setUint32(j.length,VERSION,true);v.setUint32(j.length+4,j.length,true);end.set(enc.encode(MAGIC),j.length+8);
+   const j=enc.encode(JSON.stringify(q.json)),end=new Uint8Array(j.length+16),v=new DataView(end.buffer);end.set(j);v.setUint32(j.length,q.json.version,true);v.setUint32(j.length+4,j.length,true);end.set(enc.encode(MAGIC),j.length+8);
    await post('/write/'+t.id,end);clearTimeout(w);
    /* from now on the picture in the camera counts too, so the state of that moment is compared again */
    const same=app.sig()===mark;doc={id:t.doc,name:t.name};saved=same?app.sig():mark+' ';app.changed();
@@ -82,5 +85,5 @@ const Project=(function(){
    /* with something missing it must not take the place of the project it came from */await show(d,lost.length?null:w.doc);saved=null;app.changed();app.say('Your unsaved work is back'+(lost.length?', but '+(lost.length===1?'“'+lost[0]+'” is':lost.length+' pictures are')+' missing. Save asks for a new place, so the project you had stays as it is.':'.'));setTimeout(()=>Mac.send({do:'alive'}),4000);return true;
   }catch(e){if(w)app.say('Unsaved work was found, but it could not be read.');return false;}}
  function start(a){app=a;saved=app.sig();return recover();}
- return {start,get busy(){return busy;},save,open,fresh,touch,edited,mayClose,unpack,title,get doc(){return doc;},get kept(){return kept;},get safe(){return kept!==null&&kept===app.sig();}};
+ return {start,vers,get busy(){return busy;},save,open,fresh,touch,edited,mayClose,unpack,title,get doc(){return doc;},get kept(){return kept;},get safe(){return kept!==null&&kept===app.sig();}};
 })();

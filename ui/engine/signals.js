@@ -4,7 +4,8 @@
    each instrument sees what the other one put out one step earlier. */
 const Sig=(function(){
  const N=65536,W=Bytes.wave,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),b8=n=>Math.max(0,Math.min(255,Math.round(n)));
- const TYPES={osc:['frequency','phase','amplitude'],amp:['in','gain'],modulator:['a','b','depth']};
+ const TYPES={osc:['frequency','phase','amplitude','b'],amp:['in','gain'],modulator:['a','b','depth']};
+ const JOIN={'×':(a,b)=>a*b,'+':(a,b)=>(a+b)/2,AM:(a,b)=>a*(.5+.5*b),gate:(a,b)=>b>0?a:0,XOR:(a,b)=>(b8((a+1)*127.5)^b8((b+1)*127.5))/127.5-1};
  const isI=n=>!!(n&&TYPES[n.type]);
  const into=(g,id,port)=>(g.patch||[]).find(c=>c.to===id&&c.port===port);
  /* working order from source to socket. The cable that was plugged in last and closed a circle is the loop */
@@ -23,7 +24,7 @@ const Sig=(function(){
   M.forEach(m=>TYPES[m.type].forEach(p=>{const c=into(g,m.n.id,p);m.in[p]=c?M.find(q=>q.n.id===c.from)||null:null;}));
   const step=1/(N-1);
   for(let i=0;i<N;i++)for(const m of M){const d=m.d,I=m.in;let v;
-   if(m.type==='osc'){v=W(m.n.p.wave||'sine',m.ph+(d.phase||0)/360+m.drift+(I.phase?I.phase.last*.5:0),1)*(d.level??60)/100;if(I.amplitude)v*=Math.max(0,1+I.amplitude.last);m.ph+=(d.freq||0)*(I.frequency?Math.pow(2,2*I.frequency.last):1)*step;}
+   if(m.type==='osc'){v=W(m.n.p.wave||'sine',m.ph+(d.phase||0)/360+m.drift+(I.phase?I.phase.last*.5:0),1)*(d.level??60)/100;if(I.amplitude)v*=Math.max(0,1+I.amplitude.last);/* a second oscillator in B: the key says how the two become one */if(I.b)v=JOIN[m.n.p.join||'×'](v,I.b.last);m.ph+=(d.freq||0)*(I.frequency?Math.pow(2,2*I.frequency.last):1)*step;}
    else if(m.type==='amp'){v=(I.in?I.in.last:0)*(d.gain??150)/100;if(I.gain)v*=1+I.gain.last;v+=(d.bias||0)/100;const l=(d.clip??100)/100;v=clamp(v,-l,l);}
    else{const a=I.a?I.a.last:W('sine',m.ph+m.drift),b=I.b?I.b.last:W('triangle',m.phB),q=clamp((d.depth??80)/100*(I.depth?1+I.depth.last:1),0,1),w=m.n.p.mode||'×',y=w==='×'?a*b:w==='AM'?a*(.5+.5*b):w==='XOR'?(b8((a+1)*127.5)^b8((b+1)*127.5))/127.5-1:w==='gate'?(b>0?a:0):(a+b)/2;v=a*(1-q)+y*q;m.ph+=(d.freq||0)*step;m.phB+=(d.freqB||0)*step;}
    m.last=m.t[i]=clamp(v,-1,1);}

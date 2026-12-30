@@ -1,6 +1,6 @@
 // Two clips in a project: saved without looking at them, opened, worked on, and then the app stops.
 await idle();const said=async re=>{for(let i=0;i<900&&!re.test($('toast').textContent);i++)await wait(40);return re.test($('toast').textContent);},full=async()=>{await wait(60);await idle();for(let i=0;i<400&&!result.exact;i++)await wait(20);},entry=async name=>{const l=await Mac.send({do:'peek',name});return l.map(k=>({name:k.name,size:k.size,src:k.id,clip:k.clip,get:()=>Mac.read(k)}));};
-fromMac('folder',{});await wait(200);if(curMedia().frames<2){[...document.querySelectorAll('#fhead button')].find(b=>b.textContent==='Test Clip').click();await full();}
+fromMac('folder',{});await wait(200);if(curMedia().frames<2){await testClip();await full();}
 S.nodes=S.nodes.filter(k=>/^(in|out)$/.test(k.type));S.edges=[{id:'e900',from:at('in').id,to:at('out').id,port:0}];S.patch=[];at("in").p.mp=1;DB.done();await full();
 $('toast').textContent='';DB.exportClip();ok(await said(/^Saved .*mp4/),'a clip to work with',$('toast').textContent);const file=/^Saved (.*\.mp4)\./.exec($('toast').textContent)[1];
 await Mac.send({do:'answer',text:'drop'});await DB.take([...await entry(file),...await entry(file)]);await full();ok(Folder.list.length===2&&curMedia().frames>1,'two clips in the folder');

@@ -1,0 +1,13 @@
+// The introduction: by itself on the first start, later from the menu.
+await idle();const M0=$('modal'),title=()=>M0.querySelector('h2').textContent,loaded=async()=>{for(let i=0;i<100;i++){const l=[...M0.querySelectorAll('.ipic image')];if(l.length&&l.every(e=>e.getAttribute('href')))return true;await wait(50);}return false;};
+ok(!M0.hidden&&!!el('.box.intro'),'it opens by itself the first time');const J0=DB.J,dots=()=>[...M0.querySelectorAll('.idots button')],seen=[];
+ok(dots().length===4,'four pages',dots().length);ok($('inBack').style.visibility==='hidden','no way back on the first page');
+for(let i=0;i<4;i++){seen.push(title());ok(await loaded(),'the pictures of page '+(i+1)+' are there');const l=[...M0.querySelectorAll('.ipic image')].map(e=>e.getAttribute('href'));if(l.length>1&&i)ok(l[0]!==l[1],'and the damage shows');ok(M0.querySelector('.box p').textContent.length<150,'few words');await shot('intro-'+(i+1));if(i<3)await tap('#inNext');}
+ok(new Set(seen).size===4,'every page is another one',seen.join());ok($('inNext').textContent==='Start','the last page starts');
+await tap('#inNext');ok(M0.hidden,'and closes it');ok(DB.J===J0&&!Project.edited(),'the bench is as it was');
+fromMac('intro',{});await wait(100);ok(!M0.hidden&&title()===seen[0],'the menu brings it back');await key('\uf703',{code:124});ok(title()===seen[1],'the arrow keys turn the page',title());await key('\uf702',{code:123});ok(title()===seen[0],'and back',title());await key('\u001b',{code:53});ok(M0.hidden,'Escape closes it');
+await key('?');ok(!!el('.box.intro')&&!M0.hidden,'so does ?');await tap(dots()[3]);await tap('#inBack');ok(!!el('.box.man'),'the last page leads to the manual');await key('\u001b',{code:53});
+DB.setShelf(null);await idle();await tap('#help');ok(!M0.hidden&&!!el('.box.intro'),'and the button on the bench');
+await Mac.send({do:'size',w:960,h:600});await wait(300);{const r=el('.box.intro').getBoundingClientRect();ok(r.top>=0&&r.bottom<=innerHeight,'fits the smallest window',r.top+' '+r.bottom);}await loaded();await shot('intro-small');
+DB.theme('light');for(let i=0;i<4;i++){dots()[i].click();await loaded();await shot('intro-light-'+(i+1));}
+await done();

@@ -17,16 +17,17 @@ const Bar=(function(){
  const named=(w,k,n,st)=>round(w/2,24,19,k,st)+T(w/2,53,n,'lb'+(st?' on':''));
  /* the left half gives way: first the space in the middle, then the width of the drawers, and below 460 px the buttons form a triangle without names */
  const TRI=[[15,42],[37,18.5],[59,42]];
- function leftPlan(w){const row=w>=460,m=w>=700?14:row?5:4,mom=w>=700?72:62,b=row?3*mom+6:82,reg=Math.min(100,(w-2*m-b)/5);
-  return {row,drawers:[0,1,2,3,4].map(i=>[m+i*reg,reg]),buttons:[0,1,2].map(i=>row?[w-m-(3-i)*mom,mom]:[w-m-74+TRI[i][0]-15,30,TRI[i][1]])};}
+ function leftPlan(w){const row=w>=460,m=w>=700?14:row?5:4,mom=w>=700?72:62,b=row?3*mom+6:82,reg=Math.min(110,(w-2*m-b)/4);
+  return {row,drawers:[0,1,2,3].map(i=>[m+i*reg,reg]),buttons:[0,1,2].map(i=>row?[w-m-(3-i)*mom,mom]:[w-m-74+TRI[i][0]-15,30,TRI[i][1]])};}
  const push=(b,k,n,st)=>b.length>2?round(15,b[2],15,k,st):named(b[1],k,n,st);
  /* ---- right: all keys stand side by side in one board; its front edge LIP hides their feet. Down, a key sinks and part of its dotted front disappears. Only the symbol lights up */
  /* the tops of the keys go on where the edge of the cabinet ends, and the front edge lies level with the bottom of the drawers */
  const LIP=52,TOP=38,FR=14,UP=LIP-TOP-FR,DOWN=7,HELD=9;
  const block=(w,d,c)=>{const y=UP+d+TOP;return P(`M0 ${UP+d}H${f(w)}V${y}H0Z`,c+' bz')+P(`M0 ${y}H${f(w)}V${LIP}H0Z`,'f-md bz')+R(.6,y+1.5,w-1.2,LIP-y-2.7,'dk');};
- const key=(w,k,st)=>{const d=st===1?HELD:st?DOWN:0;return G(.5,.5,block(w,d,'f-hi')+D(k,w/2,UP+d+TOP/2,Math.min(20,w-8),st===2?'lit':st?'on':''));};
- /* the space between the views and Scopes is closed with a blank plate, half as wide as a key. Below 384 px it goes */
- function rightPlan(w){const pl=w>=384,q=(w-1)/(pl?8.5:8),g=pl?q/2:0,X=i=>i===0?-1:Math.round(i*q+(i>4?g:0)),e=Math.round(5*q);return {keys:Array.from({length:8},(_,i)=>[X(i),(i===4?e:X(i+1))-X(i)]),plate:pl?[e,X(5)-e]:null};}
+ /* the name stands below the symbol as long as it fits */
+ const key=(w,k,st,n)=>{const d=st===1?HELD:st?DOWN:0,t=n&&n.length*5.1+4<=w;return G(.5,.5,block(w,d,'f-hi')+(st===2?R(1,UP+d+TOP-3.4,w-2,2.9,'acc'):'')+D(k,w/2,UP+d+(t?14:TOP/2),Math.min(t?18:20,w-8),st===2?'lit':st?'on':'')+(t?T(w/2,UP+d+33,n,'lb'+(st?' on':'')):''));};
+ /* the space between Damage and the keys for what opens below is closed with a blank plate, half as wide as a key. Below 340 px it goes */
+ function rightPlan(w){const pl=w>=340,q=(w-1)/(pl?4.5:4),g=pl?q/2:0,X=i=>i===0?-1:Math.round(i*q+g),e=Math.round(q);return {keys:Array.from({length:4},(_,i)=>[X(i),(i===0?e:X(i+1))-X(i)]),plate:pl?[e,X(1)-e]:null};}
  const board=(w,p)=>(p.plate?G(p.plate[0]+.5,.5,block(p.plate[1],0,'plt')):'');
  const lip=w=>R(0,LIP+.5,w,H-LIP,'f-md')+P(`M0 ${LIP+.5}H${w}`,'bz');
  return {H,leftPlan,rightPlan,front,push,key,board,lip};

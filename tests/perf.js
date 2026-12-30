@@ -10,7 +10,7 @@ const nav=performance.getEntriesByType('navigation')[0];await idle();
 await say('start: page '+Math.round(nav.domContentLoadedEventEnd)+' ms, first picture '+Math.round(window.firstPicture||0)+' ms');
 await smooth('nothing going on',500,()=>{});
 fromMac('open',{});await wait(600);await idle();await say('picture '+curMedia().w+' x '+curMedia().h+', shown '+$('pic').width);
-for(const t of ['bus','distortion','reverb'])DB.addPart({type:t});at('adc').p.z={gain:2,codes:3};DB.done();await idle();await say('camera with '+S.nodes.length+' parts');
+for(const t of ['bus','distortion','delay'])DB.addPart({type:t});at('adc').p.z={gain:2,codes:3};DB.done();await idle();await say('camera with '+S.nodes.length+' parts');
 const seen=async(name,fn)=>{const l=[];for(let i=0;i<6;i++){const t=performance.now();fn(i);await raf();await new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=r;c.port2.postMessage(0);});l.push(performance.now()-t);await wait(120);}await say(`${name.padEnd(34)} median${f(q(l,.5))}  worst${f(q(l,1))}`);};
 await seen('click until the window reacts',i=>{at('adc').p.z.gain=1+i%4;DB.done();});await idle();
 {const t=performance.now();at('adc').p.z.gain=5;DB.done();const a=performance.now();while(DB.busy)await wait(10);await say('full picture after a change: blocks'+f(a-t)+', done in '+Math.round(performance.now()-t)+' ms');}await idle();
@@ -19,6 +19,6 @@ await smooth('zooming the bench',1000,(i,u)=>wheel(bench,{deltaY:u<.5?-4:4,ctrlK
 DB.openPart(at('sensor').id);await smooth('flight into a part',600,()=>{});await idle();
 {const r=document.querySelector('#parts .open .areahit').getBoundingClientRect(),h=document.querySelector('#parts .open [data-h="area"]');h.dispatchEvent(pe('pointerdown',r.x+20,r.y+20));await smooth('scratching',1500,(i,u)=>bench.dispatchEvent(pe('pointermove',r.x+20+u*r.width*.8,r.y+20+u*r.height*.7)));const t=performance.now();bench.dispatchEvent(pe('pointerup',r.x+300,r.y+200));await say('letting go of the stone blocks'+f(performance.now()-t));}await idle();
 DB.openPart(at('distortion').id);await idle();{const k=()=>document.querySelector('#parts .open [data-h="dial"]');await smooth('turning a dial',1500,i=>wheel(k(),{deltaY:i%60<30?3:-3}));}await idle();DB.leave();await idle();
-DB.view('damage');await idle();await smooth('damage, moving the threshold',1000,i=>wheel($('stage'),{deltaY:i%60<30?5:-5}));DB.view('relief');await idle();await smooth('relief, the same',800,i=>wheel($('stage'),{deltaY:i%60<30?5:-5}));DB.view('image');
-for(const k of ['hist','vector','wave'])fromMac(k,{});await idle();await cost('drawing the three screens',10,()=>Scopes.draw(result.rgb));
+DB.view('damage');await idle();await smooth('damage, moving the threshold',1000,i=>{DB.dmgT=5+Math.abs(i%60-30);});DB.view('image');
+fromMac('scopes',{});await idle();await cost('drawing the screen',10,()=>Scopes.draw(result.rgb));
 {const t=performance.now();fromMac('undo',{});const a=performance.now();while(DB.busy)await wait(10);await say('undo blocks'+f(a-t)+', picture done in '+Math.round(performance.now()-t)+' ms');}

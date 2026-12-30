@@ -1,6 +1,6 @@
 /* How damage looks. Pure functions: data in, SVG text out.
-   Rules: the material changes first (a groove, a hole, a torn end), red only shows where it was opened.
-   Live defects are never red: they are drawn at two places at once and tremble.
+   Rules: the material changes first (a groove, a hole, a torn end), red only shows where it was opened, and only a little.
+   What is loose is plain yellow. Nothing moves.
    No filters, no blur, no clip paths, no ids. Units are those of the near drawings (600 x 400). */
 const Dmg=(function(){
  const H=(s,k)=>Bytes.hash(((s|0)+Math.imul(k+1,0x9e3779b1))|0),f=v=>(Math.round(v*10)/10)+'',cl=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -47,70 +47,57 @@ const Dmg=(function(){
   /* a piece of the colour filter gone: the bare mosaic underneath, torn along a stair */
   cfa(x,y,s,far){const G=grid(far),[c,r]=G.at(x,y),R=far?1:4;for(let a=-R;a<=R;a++)for(let b=-R;b<=R;b++){const e=a+R-(b+R)+(far?0:Math.round((H(s,a+30)-.5)*2));if(e<-R)continue;G.put(c+a,r+b,e<-R+1?'red':(a+b)&1?'pit':(a&1)?'lit':'yel');}return G.svg();}
  };
- /* a contact strip broken in two: a few contacts missing, the ones beside them torn */
- function strip(x,y,vert,s,far){const g=cell0(far),n=far?1:2,m=far?1:3,put=(a,b)=>vert?box(x+a*g-g*.43,y+b*g-g*.43,g):box(x+b*g-g*.43,y+a*g-g*.43,g);let gap='',red='',pit='';
-  gap=vert?`M${f(x-(n+.6)*g)} ${f(y-(m-.4)*g)}h${f((2*n+1.2)*g)}v${f((2*m-.8)*g)}h${f(-(2*n+1.2)*g)}Z`:`M${f(x-(m-.4)*g)} ${f(y-(n+.6)*g)}h${f((2*m-.8)*g)}v${f((2*n+1.2)*g)}h${f(-(2*m-.8)*g)}Z`;
-  for(let a=-n;a<=n;a++)for(const d of [-1,1]){const k=H(s,a*3+d+40);red+=k>.35?put(a,d*m):'';pit+=k<=.35?put(a,d*m):k>.75&&!far?put(a,d*(m-1)):'';}return P('d-gap',gap)+P('d-ink',pit)+P('d-red',red);}
 
  /* ---------- things made of metal */
- const wob=(d,n=1,c='d-gh')=>`<g class="d-tr">${P(c,d)}</g>`;
- /* bond wire. k: 1 snapped, 2 lifted off its pad, swap: soldered to the wrong pad */
+ /* loose: the same line in yellow */
+ const loose=d=>P('d-ly0',d)+P('d-ly',d);
+ /* bond wire. k: 1 snapped, 2 loose, swap: soldered to the wrong pad */
  function wire(y1,y2,k,s,swap,[g0,g1]=[.3,.72]){const e=409,z=538;
   if(k===1){const e1=(u,v)=>{const [a,b]=bwAt(y1,y2,u),[c,d]=bwAt(y1,y2,v);return [a,b,Math.atan2(b-d,a-c)];};return P('w',bwPart(y1,y2,0,g0)+bwPart(y1,y2,g1,1))+cutEnds([e1(g0,g0-.03),e1(g1,g1+.03)],.85);}
-  if(k===2){const d=o=>`M${e} ${y1}C445 ${y1-5} 490 ${f(y2-34-o)} ${z-2} ${f(y2-15-o)}`;return `<g class="d-tr"><path class="d-gh" d="${d(8)}"/></g><g class="d-tr d-tr2"><path class="d-gh" d="${d(-6)}"/></g>`+P('w',d(0))+P('d-arc',`M${z+9} ${y2-24}q5 6 1 13M${z+15} ${y2-28}q8 10 2 21`);}
-  return P('w',`M${e} ${y1}C445 ${y1-5} 495 ${y2-26} ${z} ${y2}`)+(swap?P('d-sol',melt(z,y2,13,s,11,.14))+P('d-red',melt(z,y2,9,s+1,9,.14)):'');}
+  if(k===2)return loose(`M${e} ${y1}C445 ${y1-5} 495 ${y2-26} ${z} ${y2}`);
+  return P('w',`M${e} ${y1}C445 ${y1-5} 495 ${y2-26} ${z} ${y2}`);}
  /* the same from across the bench, in the 120 x 80 drawing */
- const farWire=(y1,y2,c,swap)=>c===1?P('a-line',`M82 ${y1}q6-1 7-4M107 ${y2}q-5-2-7 1`)+P('d-redl',`M89 ${y1-4}l4.5-2.400M89 ${y1-4}l4.5 1.600M100 ${y2+1}l-4.500-1.800M100 ${y2+1}l-4 2.600`):c===2?P('a-line',`M82 ${y1}C89 ${y1-1} 98 ${y2-8} 106 ${y2-4}`)+`<g class="d-tr">${P('d-gh',`M82 ${y1}C89 ${y1-2} 98 ${y2-14} 106 ${y2-10}`)}</g>`:P('a-line',`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`)+(swap?P('d-sol',dot(107.5,y2,3))+P('d-red',dot(107.5,y2,1.7)):'');
+ const farWire=(y1,y2,c,swap)=>c===1?P('a-line',`M82 ${y1}q6-1 7-4M107 ${y2}q-5-2-7 1`)+P('d-redl',`M89 ${y1-4}l4.5-2.400M89 ${y1-4}l4.5 1.600M100 ${y2+1}l-4.500-1.800M100 ${y2+1}l-4 2.600`):c===2?loose(`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`):P('a-line',`M82 ${y1}C89 ${y1-1} 99 ${y2-5} 107 ${y2}`);
  /* conductor on a board */
- function track(y,cut,loose,s,y1=y){
+ function track(y,cut,lo,s,y1=y){
   /* plugged in elsewhere: it leaves on one row and arrives on another */
   if(y1!==y){const a=Math.atan2(y-y1,190),c=Math.cos(a)*16,e=Math.sin(a)*16,m=(y+y1)/2,A=`M70 ${y1}H170L`,Z=`L360 ${y}H530`,all=A.slice(0,-1)+Z,d=cut?`${A}${f(265-c)} ${f(m-e)}M${f(265+c)} ${f(m+e)}${Z}`:all;
-   return `<path class="wh0" d="${all}"/>`+(loose?`<g class="d-tr"><path class="d-gh" d="M170 ${y1-13}L360 ${y-13}"/></g>`:'')+['trc','tr'].map(k=>P(k,d)).join('')+(cut?cutEnds([[265-c,m-e,a],[265+c,m+e,a+Math.PI]],1.05):'');}
+   return `<path class="wh0" d="${all}"/>`+(lo?loose(d):['trc','tr'].map(k=>P(k,d)).join(''))+(cut?cutEnds([[265-c,m-e,a],[265+c,m+e,a+Math.PI]],1.05):'');}
   if(cut)return ['trc','tr'].map(c=>P(c,`M70 ${y}H284M316 ${y}H530`)).join('')+cutEnds([[284,y,0],[316,y,Math.PI]],1.05);
-  if(loose){const d=h=>`M70 ${y}H232C262 ${y} 268 ${y-h} 300 ${y-h}S338 ${y} 368 ${y}H530`;return `<g class="d-tr"><path class="d-gh" d="M232 ${y}C262 ${y} 268 ${y-19} 300 ${y-19}S338 ${y} 368 ${y}"/></g>`+P('d-bed',`M236 ${y+3}H364`)+P('trc',d(11))+P('tr',d(11));}
+  if(lo)return loose(`M70 ${y}H530`);
   return ['trc','tr'].map(c=>P(c,`M70 ${y}H530`)).join('');}
  /* a wire soldered across. ys: lines it passes on the way and must hop over */
- function bodge(x,y1,y2,ys,s,far){const a=Math.min(y1,y2),b=Math.max(y1,y2),r=far?9:6;let d=`M${x} ${a}`;ys.filter(y=>y>a+1&&y<b-1).sort((p,q)=>p-q).forEach(y=>d+=`V${y-r}a${r} ${r} 0 0 1 0 ${2*r}`);d+=`V${b}`;const R=far?17:11;return P('d-w0',d)+P('d-w1',d)+P('d-sol',melt(x,a,R,s,11,.12)+melt(x,b,R,s+5,11,.12))+P('d-red',dot(x,a,R*.42)+dot(x,b,R*.42));}
+ function bodge(x,y1,y2,ys,s,far){const a=Math.min(y1,y2),b=Math.max(y1,y2),r=far?9:6;let d=`M${x} ${a}`;ys.filter(y=>y>a+1&&y<b-1).sort((p,q)=>p-q).forEach(y=>d+=`V${y-r}a${r} ${r} 0 0 1 0 ${2*r}`);d+=`V${b}`;const R=far?10:7;return P('d-w0',d)+P('d-w1',d)+P('d-sol',dot(x,a,R)+dot(x,b,R));}
  /* a wire soldered between two clusters */
- function jumper(a,b,c,d,s,far,cross){const q=`M${a} ${b}Q${f((a+c)/2+(b===d?0:26))} ${f((b+d)/2-40)} ${c} ${d}`,R=far?15:8;return P('d-w0',q)+P('d-w1',q)+P('d-sol',melt(a,b,R,s,10,.14)+melt(c,d,R*1.15,s+5,10,.14))+P('d-red',dot(a,b,R*.4)+dot(c,d,R*.55));}
+ function jumper(a,b,c,d,s,far,cross){const q=`M${a} ${b}Q${f((a+c)/2+(b===d?0:26))} ${f((b+d)/2-40)} ${c} ${d}`,R=far?10:6;return P('d-w0',q)+P('d-w1',q)+P('d-sol',dot(a,b,R)+dot(c,d,R));}
  /* a yellow link that snapped: what is left at both ends */
  const snapped=([a,b],[c,d])=>{const m=t=>f(a+(c-a)*t)+' '+f(b+(d-b)*t),l=`M${m(0)}L${m(.42)}M${m(.6)}L${m(1)}`,h=b===d;return P('a-sigc',l)+P('a-sig',l)+P('d-redl',[.42,.6].map(t=>{const x=a+(c-a)*t,y=b+(d-b)*t;return h?`M${f(x-2)} ${y-5}l4 4-4 3 3 4`:`M${x-5} ${f(y-2)}l4 4 3-4 4 3`;}).join(''));};
 
- /* ---------- cracks in a chip: the drawing splits open, red inside. One hit per level, hits join up */
- function hits(x,y,w,h,level,s,i){return Array.from({length:level},(_,j)=>[x+30+(w-48)*Bytes.hash(s+i*31+j*7),y+18+(h-54)*Bytes.hash(s+i*17+j*3)]);}
- /* a blow on a hard plate, as in a pane of glass: straight hairlines run out from it, thinner and thinner, short cracks
-    join them in rings, and a few splinters fall out. One line per blow runs on to the edge and forks on its way */
- function cracks([x,y,w,h],level,s,i,far){const pt=hits(x,y,w,h,Math.min(level,far?3:9),s,i),sc=Math.min(1.15,w/130)*(far?1.35:1);let fine='',wide='',hole='',red='';
-  const x0=x+1,x1=x+w-1,y0=y+1,y1=y+h-24,inside=([a,b])=>a>x0&&a<x1&&b>y0&&b<y1;
-  /* a straight run from a in direction t; it stops at the edge. Returns its bends */
-  const run=(a,t,L,z)=>{const o=[a];let [u,v]=a;const N=L>90?9:4;let w0=0;for(let k=0;k<N;k++){const e=L*(N>4?.05+.07*H(z,k+40):[.3,.22,.26,.22][k]);let X=u+Math.cos(t)*e,Y=v+Math.sin(t)*e;if(!inside([X,Y])){let c=1;if(X<x0)c=Math.min(c,(x0-u)/(X-u));if(X>x1)c=Math.min(c,(x1-u)/(X-u));if(Y<y0)c=Math.min(c,(y0-v)/(Y-v));if(Y>y1)c=Math.min(c,(y1-v)/(Y-v));o.push([u+(X-u)*Math.max(0,c),v+(Y-v)*Math.max(0,c)]);return o;}o.push([u=X,v=Y]);if(N>4){t-=w0;w0=(k%2?1:-1)*(.12+.5*H(z,k+5));t+=w0+(H(z,k+60)-.5)*.16;}else t+=(H(z,k+5)-.5)*.5;}return o;};
-  const taper=(q,a,b)=>ribbon(q,k=>a+(b-a)*k/(q.length-1),k=>a+(b-a)*k/(q.length-1));
-  pt.forEach((c,j)=>{const z=s+i*97+j*13,n=far?4:7+Math.floor(H(z,0)*3),R=(far?15:12+7*H(z,1))*sc,t0=H(z,2)*6.283,rays=[],main=Math.floor(H(z,3)*n);
-   for(let k=0;k<n;k++){const t=t0+(k+(H(z,k+10)-.5)*.62)*6.283/n,big=k===main&&j%2===0&&!far,L=big?w+h:R*(1.1+1.7*H(z,k+20)),q=run(c,t,L,z+k*7);rays.push({t,q,L});
-    if(big){wide+=taper(q,1.1,.2);const m=q[Math.min(2,q.length-1)];if(!far&&q.length>2)fine+=line(run(m,t+(H(z,k+30)>.5?.55:-.55),R*2.2,z+99));}else if(far)fine+=line(q);else fine+=line(q);}
-   if(j){const p0=pt[j-1],q=[c];[.22,.4,.58,.8].forEach((m,k)=>{const o=(k%2?1:-1)*(1.5+H(z,60+k)*5);q.push([c[0]+(p0[0]-c[0])*m-(p0[1]-c[1])/60*o,c[1]+(p0[1]-c[1])*m+(p0[0]-c[0])/60*o]);});q.push(p0);if(far)fine+=line(q);else wide+=taper(q,.8,.8);}
-   /* rings */
-   const on=(k,r)=>{const e=rays[(k+n)%n].t;return [cl(c[0]+Math.cos(e)*r,x0,x1),cl(c[1]+Math.sin(e)*r,y0,y1)];};
-   if(!far)[[.42,.8],[.86,.55],[1.35,.3]].forEach(([m,odds],g)=>{for(let k=0;k<n;k++)if(H(z,g*20+k+100)<odds)fine+=line([on(k,R*m*(.9+.2*H(z,k+g*9+130))),on(k+1,R*m*(.9+.2*H(z,(k+1)%n+g*9+130)))]);});
-   /* splinters that are gone: you look into the dark below. One edge is raw */
-   const gone=far?[0]:[0,1,Math.floor(n/2)];gone.forEach((k,g)=>{const r=R*(g===1?.42:.6+.25*H(z,k+170)),A=on(k,r),B=on(k+1,r*.92);hole+=`M${f(c[0])} ${f(c[1])}L${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}Z`;if(!g)red+=line([A,B]);});});
-  return pt.length?P('d-gap2',wide)+P('d-hair',fine)+P('d-void',wide)+P('d-void',hole)+P('d-raw',red):'';}
- /* a pin whose joint has gone: it sits in several places at once, one ghost per level */
- function pin(cx,cy,r,level,far){let s='';for(let i=0;i<Math.min(level,5);i++){const a=i*2.4+.6,o=r*(.45+i*.16);s+=`<g class="d-tr${i%2?' d-tr2':''}">${P('d-gh',dot(cx+Math.cos(a)*o,cy+Math.sin(a)*o,r))}</g>`;}return s;}
+ /* ---------- cracks in a chip. One blow, and with every level one more crack runs out from it, wide where it starts and
+    gone where it ends. At the third a splinter falls out, and its raw edge is the only red */
+ function cracks([x,y,w,h],level,s,i,far){const n=Math.min(level,3),z=s+i*97,H0=h-24,c=[x+w*(.34+.32*H(z,1)),y+H0*(.36+.28*H(z,2))],x0=x+2,x1=x+w-2,y0=y+2,y1=y+H0,t0=H(z,3)*6.283;let open='',fine='',red='';
+  const run=(a,t,L,k,N=4)=>{const o=[a];let [u,v]=a,q=t;for(let j=0;j<N;j++){const e=L/N*(.75+.5*H(z,k*9+j+20));u+=Math.cos(q)*e;v+=Math.sin(q)*e;if(u<x0||u>x1||v<y0||v>y1){o.push([cl(u,x0,x1),cl(v,y0,y1)]);break;}o.push([u,v]);q=t+(j%2?-1:1)*(.18+.3*H(z,k*9+j+60));}return o;},
+   taper=(q,a)=>{/* it starts in a point, opens and closes again */const v=k=>a*Math.sin(Math.PI*Math.min(1,.12+.88*k/(q.length-1)))+.15;return ribbon(q,v,v);},turn=[0,2.35,4.3],size=Math.min(w,H0),rays=[];
+  for(let j=0;j<n;j++){const t=t0+turn[j]+(H(z,j+10)-.5)*.5,q=run(c,t,size*(far?.95:.62+.3*H(z,j+14)),j);rays.push(q);open+=taper(q,far?6.5:1.5);if(!far&&q.length>3)fine+=line(run(q[1+(j&1)],t+(H(z,j+17)>.5?.7:-.7),size*.24,j+4,2));}
+  if(n===3){const at=(q,k)=>[c[0]+(q[1][0]-c[0])*k,c[1]+(q[1][1]-c[1])*k],A=at(rays[0],.8),B=at(rays[1],.7);open+=`M${f(c[0])} ${f(c[1])}L${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}Z`;red=line([A,B]);}
+  return n?(fine?P('d-hair',fine):'')+P('d-void',open)+(red?P('d-raw',red):''):'';}
+ /* a pin that wobbles: yellow, and more of it the worse it is */
+ const pin=(cx,cy,r,level)=>level?P('d-pin',dot(cx,cy,r*[.55,.78,1][Math.min(level,3)-1])):'';
 
  /* ---------- flash cells. x,y,w,h: the cell */
  const cell={
   bad(x,y,w,h,s,far){const a=x+w/2,b=y+h/2,r=far?8:4;let t='';if(!far)for(let i=0;i<3;i++){const q=i*2.1+H(s,i)*1.2,l=7+H(s,i+5)*3.500,k=q+(H(s,i+8)-.5);t+=`M${f(a)} ${f(b)}L${f(a+Math.cos(q)*l*.6)} ${f(b+Math.sin(q)*l*.6)}L${f(a+Math.cos(q)*l*.6+Math.cos(k)*l*.45)} ${f(b+Math.sin(q)*l*.6+Math.sin(k)*l*.45)}`;}return (t?P('d-crk',t):'')+P('d-burr',blob(a,b,r*1.35,s,8,.2))+P('d-red',melt(a,b,r*.82,s+1,8,.1));},
-  wear(x,y,w,h,s,far){let d='',e='';const n=far?3:7;for(let i=0;i<n;i++){const o=4+(i+.4)*(h-5)/n,a=w*.08+H(s,i)*w*.3,b=w*(.6+H(s,i+9)*.32),l=`M${f(x+a)} ${f(y+o)}L${f(x+b)} ${f(y+o-3)}`;if(far||i%3===1)e+=l;else d+=l;}return (d?P('d-crk',d):'')+P(far?'d-scuff d-fat':'d-scuff',e);},
+  wear(x,y,w,h,s,far){let d='';const n=far?2:3;for(let i=0;i<n;i++){const o=6+(i+.4)*(h-8)/n,a=w*.12+H(s,i)*w*.2,b=w*(.66+H(s,i+9)*.22);d+=`M${f(x+a)} ${f(y+o)}L${f(x+b)} ${f(y+o-3)}`;}return P(far?'d-rub d-fat':'d-rub',d);},
   erase(x,y,w,h,s,far){return P('d-blank',`M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z`)+P('d-redc',`M${f(x+w)} ${f(y+h-(far?13:7))}v${far?13:7}h${far?-13:-7}Z`);},
-  leak(x,y,w,h,s,far){const t=y+h*(.5+H(s,1)*.2),c=x+w*(.35+H(s,2)*.3);return P('d-red',`M${f(x+1)} ${f(t)}q${f(w*.25)} ${far?-5:-3} ${f(w/2-1)} 0t${f(w/2-1)} 0V${f(y+h-1)}H${f(c+3)}q0 ${far?9:6}-3 ${far?9:6}t-3 ${far?-9:-6}H${f(x+1)}Z`);}
+  /* worn down twice */
+  leak(x,y,w,h,s,far){let d='';const n=far?4:6;for(let i=0;i<n;i++){const o=4+(i+.4)*(h-5)/n;d+=`M${f(x+w*.08)} ${f(y+o)}L${f(x+w*.92)} ${f(y+o-3)}`;}return P(far?'d-rub d-fat':'d-rub',d)+P('d-redc',`M${f(x+w)} ${f(y+h-(far?13:7))}v${far?13:7}h${far?-13:-7}Z`);}
  };
  /* a full picture torn out of the film: scraps left under its corners */
  const torn=(x,y,w,s)=>{const k=w/52,q=l=>l.map(([a,b])=>`l${f(a*k)} ${f(b*k)}`).join(''),A=[[-5,6],[-4,-3],[-5,6],[-4,-2],[-5,8],[-5,1],[-2,7]],B=[[4,-5],[5,2],[4,-7],[5,1],[3,-6]];return P('d-bedf',`M${x} ${y}h${w}v${w}h${-w}Z`)+P('d-scrap',`M${x} ${y}h${f(32*k)}${q(A)}L${x} ${f(y+27*k)}ZM${x+w} ${y+w}h${f(-24*k)}${q(B)}L${x+w} ${f(y+w-17*k)}Z`)+P('d-redl',`M${f(x+32*k)} ${y}${q(A)}M${f(x+w-24*k)} ${y+w}${q(B)}`);};
 
  /* ---------- anything that is cut: a clean black end cap with red strands standing out of it, the same for
     cables, bond wires and bit lines. An end is [x, y, the angle it points in]; q: its weight */
- function fray([x,y,a],q){let d='';[-.75,-.1,.6].forEach((k,i)=>{const r=(8+i*1.6)*q,b=a+k,c=b+(k<0?-.5:.5),o=(i-1)*1.9*q,sx=x-Math.sin(a)*o,sy=y+Math.cos(a)*o,mx=sx+Math.cos(a)*r*.5,my=sy+Math.sin(a)*r*.5;d+=`M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(mx+Math.cos(c)*r*.6)} ${f(my+Math.sin(c)*r*.6)}`;});const u=-Math.sin(a)*4*q,v=Math.cos(a)*4*q;return {d,face:`M${f(x-u)} ${f(y-v)}L${f(x+u)} ${f(y+v)}`};}
+ function fray([x,y,a],q){let d='';[-.45,.35].forEach((k,i)=>{const r=(7+i*1.4)*q,b=a+k,c=b+(k<0?-.5:.5),o=(i-.5)*2.2*q,sx=x-Math.sin(a)*o,sy=y+Math.cos(a)*o,mx=sx+Math.cos(a)*r*.5,my=sy+Math.sin(a)*r*.5;d+=`M${f(sx)} ${f(sy)}Q${f(mx)} ${f(my)} ${f(mx+Math.cos(c)*r*.6)} ${f(my+Math.sin(c)*r*.6)}`;});const u=-Math.sin(a)*4*q,v=Math.cos(a)*4*q;return {d,face:`M${f(x-u)} ${f(y-v)}L${f(x+u)} ${f(y+v)}`};}
  const strands=(l,q)=>{const e=l.map(p=>fray(p,q)),d=e.map(k=>k.d).join('');return P('d-str0',d)+P('d-str1',d)+P('d-face',e.map(k=>k.face).join(''));};
  const cutEnds=(l,q)=>`<g style="--q:${q}">${strands(l,q)}</g>`;
  /* a picture cable from an older camera that was cut: its two halves and their ends */
@@ -125,8 +112,8 @@ const Dmg=(function(){
  };
  /* marks on the sensor seen from across the bench: a hairline and a soft stroke, no square pixels */
  const sensorMark=(m,seed,X,Y)=>{const p=m.pts.map(q=>[X(q[0]),Y(q[1])]),l='M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')+(p.length<2?'l3-2':'');
- if(m.k==='leak')return [[34,.18],[20,.35],[8,1]].map(([w,o])=>`<path d="${l}" style="fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;stroke-width:${w}px;opacity:${o};vector-effect:none"/>`).join('');
+ if(m.k==='leak')return [[34,.18],[20,.35],[8,1]].map(([w,o])=>`<path class="d-hot" d="${l}" style="stroke-width:${w}px;opacity:${o};vector-effect:none"/>`).join('');
  return `<path d="${l}" style="fill:none;stroke:#111;stroke-width:4px;stroke-linejoin:round;vector-effect:none"/>`;};
 
- return {scratch,burn,spot,strip,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,dot};
+ return {scratch,burn,spot,loose,wire,farWire,track,bodge,jumper,snapped,cracks,pin,cell,torn,cable,trace,sensorMark,dot,cutEnds};
 })();

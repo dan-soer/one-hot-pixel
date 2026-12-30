@@ -1,0 +1,23 @@
+/* The drawn parts, see drawn.js. Colours and lines as approved: black and white in the dark, blue ink in the light, yellow in both */
+.dr{--f:#333;--w:#1a1a1a;--k:#e6e6e6;--y:#ffbc00;--d:#111}[data-ink=blue] .dr{--f:#fff;--w:#eef1ff;--k:#1342ff;--y:#ffbf0f;--d:#1342ff}
+.dr *,.near .dr *{vector-effect:non-scaling-stroke}
+.dr .b{fill:var(--f);stroke:var(--k);stroke-width:1.2px;stroke-linejoin:round}.dr .s{fill:var(--w);stroke:var(--k);stroke-width:1px;stroke-linejoin:round}.dr .l{fill:none;stroke:var(--k);stroke-width:1.1px;stroke-linecap:round;stroke-linejoin:round}.dr .h{fill:none;stroke:var(--k);stroke-width:.6px;opacity:.65;stroke-linecap:round}.dr .i{fill:var(--k);stroke:none}.dr .y{fill:var(--y);stroke:var(--d);stroke-width:.9px;stroke-linejoin:round}.dr .yl{fill:none;stroke:var(--y);stroke-width:2.4px;stroke-linecap:round;stroke-linejoin:round}.dr .yd{fill:var(--y);stroke:none}.dr .sh{fill:var(--k);stroke:none;opacity:.55}.dr .dl{fill:none;stroke:var(--d);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}.dr .thru{stroke-width:1.6px}
+.dr .t,.near .dr .t{font:500 12px var(--golf);fill:var(--k);stroke:none;text-transform:none;letter-spacing:0;pointer-events:none}.dr .t.m{text-anchor:middle}.dr .t.e{text-anchor:end}.dr .t.off{opacity:.45}
+/* from afar the lines keep up with the size of the part, in a drawer they are a little thinner */
+.dr.sm .yl{stroke-width:clamp(.8px,calc(2px*var(--z,1)),2px)}.art .dr.sm .b,.art .dr.sm .s,.art .dr.sm .l,.art .dr.sm .dl{stroke-width:clamp(.45px,calc(.95px*var(--z,1)),1.1px)}.item .art .dr.sm .b,.item .art .dr.sm .s,.item .art .dr.sm .l,.item .art .dr.sm .dl{stroke-width:.8px}.item .art .dr.sm .yl{stroke-width:1.5px}.item .art .dr.sm .i,.item .art .dr.sm .yd,.item .art .dr.sm .sh{stroke:none}
+/* what can be used answers the pointer with a bolder line */
+.dr .pad0,.dr .hot:hover>.pad0{fill:transparent}.dr .hot:hover>.s,.dr .hot:hover>.b,.dr .hot:hover>.y{stroke-width:2.2px}.dr .grip{fill:transparent;stroke:none}.dr .grip:hover{stroke:var(--k);stroke-width:2.2px}.dr .read:hover .t{text-decoration:underline}
+.board .dr .hot:focus-visible{outline:none;stroke:none}.board .dr .hot:focus-visible>.s,.board .dr .hot:focus-visible>.b,.board .dr .hot:focus-visible>.y{stroke:var(--y);stroke-width:2.6px}.board .dr .grip:focus-visible{stroke:var(--y);stroke-width:2.6px}.board .dr g.hot:focus-visible>rect.pad0:first-child{stroke:none}
+.dr .idle{opacity:.4}.dr .num.re>.s{stroke-width:1.8px}.dr .stick{stroke:none}.dr .past{opacity:.35}.dr .read.re .t{text-decoration:underline}.dr .film .a-well{fill:var(--w)}
+/* broken pieces, see cracks.js */
+.ck-edge{fill:none;stroke:var(--k);stroke-width:1.1px;stroke-linejoin:round}.ck-raw{fill:none;stroke:var(--r);stroke-width:1.8px;stroke-linejoin:round;stroke-linecap:round}.ck-empty{fill:var(--k);stroke:var(--k);stroke-width:1.1px}
+.ck-spot{cursor:pointer;outline:none}.ck-hit{fill:transparent;stroke:none}.ck-line{fill:none;stroke:transparent;stroke-width:18px}.ck-bold{fill:none;stroke:var(--k);stroke-width:2.2px;stroke-linejoin:round;visibility:hidden}.ck-spot:hover .ck-bold,.ck-spot:focus-visible .ck-bold{visibility:visible}.ck-spot:focus-visible .ck-bold{stroke:var(--y)}.ck-spot:hover .ck-edge,.ck-spot:focus-visible .ck-edge{stroke-width:2.2px}.ck-spot .ck *{pointer-events:none}
+/* the line is as wide as the hand needs it, however far the bench is zoomed */
+.dr .ck-line{vector-effect:none}
+#cracked{position:absolute;pointer-events:none;overflow:visible}
+.chasm{fill:var(--f);stroke:none}#cracked[hidden]{display:none}
+/* the chosen key is yellow, one that does nothing right now stays empty */
+.near .dr .opt.on>.y{fill:var(--y);stroke:var(--d)}.near .dr .opt.on>.s{fill:var(--w);stroke:var(--k)}.near .dr .opt.on>.dl{stroke:var(--d)}.near .dr .opt.on>.l{stroke:var(--k)}
+/* the frame that shows, and a full picture that was taken out: it comes back wherever its square is clicked */
+.near .dr .film .pfr.now .a-well{fill:var(--y)}.near .dr .film .gone>rect{pointer-events:all}
+.dr .ck-line.wide{stroke-width:38px;stroke-linecap:butt}

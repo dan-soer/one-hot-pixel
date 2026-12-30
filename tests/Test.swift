@@ -47,6 +47,7 @@ enum Test {
             switch t { case .leftMouseDown: h.web.mouseDown(with: e); case .leftMouseUp: h.web.mouseUp(with: e); default: h.web.mouseDragged(with: e) }
         case "wheel":
             let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(q["dy"] as! Double), wheel2: Int32(q["dx"] as? Double ?? 0), wheel3: 0)!
+            e.flags = []   // a key that happens to be held on this Mac has nothing to do with it
             e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
             e.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(q["phase"] as? Int ?? 0))     // 1 began, 2 moved, 4 ended
             e.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(q["glide"] as? Int ?? 0))   // 1 began, 2 goes on, 3 ended
@@ -69,7 +70,7 @@ enum Test {
         case "exists": reply(FileManager.default.fileExists(atPath: saveTo!.appendingPathComponent(q["name"] as! String).path), nil); return true
         case "move": try? FileManager.default.moveItem(at: saveTo!.appendingPathComponent(q["name"] as! String), to: saveTo!.appendingPathComponent(q["to"] as! String))
         case "finder": h.application(NSApp, open: Test.files ?? [])
-        case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0)] as [Any] }, nil); return true
+        case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.flatMap { [$0] + ($0.submenu?.items ?? []) }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0)] as [Any] }, nil); return true
         case "shot":
             h.web.takeSnapshot(with: nil) { im, _ in
                 if let t = im?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) {

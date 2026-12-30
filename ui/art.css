@@ -14,7 +14,6 @@
 .areahit{fill:transparent;stroke:var(--k);stroke-width:2}.b-sensor .a-grid{stroke:#111;pointer-events:none;opacity:.35}.work .board [data-h=area],.work .cell{cursor:crosshair}
 .mk{fill:none;stroke:var(--r);stroke-width:3;stroke-linecap:round}
 .live-scr{fill:none;stroke:var(--r);stroke-width:3.400;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.xh{stroke:#111;stroke-width:2.5}
-.corner{fill:rgba(0,0,0,.15)}.cornerl{fill:var(--p);stroke:var(--k);stroke-width:1.300}.hot:hover .cornerl{fill:var(--up2)}
 .bw .w,.pullw{fill:none;stroke:var(--k);stroke-width:2.400;stroke-linecap:round}.bw .wh0{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}.bw:hover .wh0{stroke:color-mix(in srgb,var(--k) 22%,transparent)}.wend{fill:var(--p);stroke:var(--k);stroke-width:1.800;cursor:grab}.wend:hover{fill:var(--y)}
 .zone:hover>.zbox{stroke-width:3}
 .trc{stroke:var(--k);stroke-width:8;fill:none}.tr{stroke:var(--p);stroke-width:4.5;fill:none}.b-board .trc{stroke-width:5;stroke-linejoin:round}.b-board .tr{stroke:none}.b-board .val{stroke:none}.shortd{fill:none;stroke:var(--r);stroke-width:4}

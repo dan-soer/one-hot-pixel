@@ -13,12 +13,12 @@ For everybody who wants to change One Hot Pixel. The [README](../README.md) says
 
 | Folder | Contents |
 |---|---|
-| `shell/` | the Mac side: window, menus, dialogs, files. `Store.swift` keeps unsaved work and the shelf of devices, `Film.swift` reads and writes clips |
+| `shell/` | the Mac side: window, menus, dialogs, files. `Store.swift` keeps unsaved work and the drawer of devices, `Film.swift` reads and writes clips |
 | `ui/` | the window. `app.js` holds the bench, the picture side, variants, menus and keys. `native.js` talks to the shell, `worker.js` runs the picture engine on its own threads and `render.js` hands it work and keeps the opened folder. `scene.js` opens pictures and draws the test pictures |
 | | `project.js` saves and opens projects and brings back unsaved work, `check.js` reads files from strangers: only what a camera can have gets through |
 | `ui/engine/` | the picture engine. It knows nothing about the window. `engine.js` follows the cables and remembers results, `faults.js` has one function per part, `cuts.js` the scratches and the heat on the sensor (they only move or take away what the picture has, nothing is painted on), `signals.js` the oscillators and their cables, `jpeg.js` our own JPEG writer and reader, `bytes.js` the basics and how a large picture is read in passes |
-| | `parts.js` knows every part: its small drawing, its dials and its sockets. `open.js` draws the part close up, `damage.js` the cracks, `rewire.js` lets you plug wires inside a part in elsewhere. `glue.js` connects them |
-| | `devices.js` draws the devices from a short code (a seed and one letter for every click), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, vectorscope and audio wave of what is in the frame at the moment. `words.js`, `text.js` and `more.js` hold all texts, `manual.js` the manual, `flame.js` the logo that flickers |
+| | `parts.js` knows every part: its dials, its sockets, its drawer. `drawings.js` holds the drawings of the 16 parts, `drawn.js` brings them to life, `cracks.js` breaks them into pieces, `drawn.css` colours them. `open.js` and `damage.js` draw everything older projects still need, `rewire.js` lets you plug wires inside a part in elsewhere. `glue.js` connects them |
+| | `devices.js` draws the devices from a short code (housing, front, what breaks out of it and how it was mended; or one of twelve wild cards), `bar.js` the drawers and keys at the bottom, `symbols.js` their symbols, `scopes.js` histogram, audio wave and numbers of what is in the frame at the moment. `tips.js` holds the short texts for everything inside a part, `words.js`, `text.js` and `more.js` all others, `manual.js` the manual, `flame.js` the logo that flickers |
 | `tools/` | `logo/` holds the drawings of the logo and the app icon (one each for large, small and 16 px), `read-me-first.txt` goes into the package |
 | `tests/` | the test run and its test-only additions |
 
@@ -32,7 +32,7 @@ The app was called databand2001.00. Projects ending in `.databand` still open an
 
 ## Glass
 
-`View > Glass Workbench` and `Glass Digital Side` let the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
+`View > Appearance > Glass Workbench` lets the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
 
 ## Projects and devices
 
@@ -46,22 +46,30 @@ Tab goes over the parts, the open drawer, the buttons of the bar and, inside a p
 
 ## Exporting
 
-`Export Picture` writes what you see as PNG. `Export Damage` writes only what the Damage view shows at its threshold, everything else transparent; for a clip as ProRes 4444, and for a whole folder too. The threshold counts per cell of a large picture, as in the view, so the file has the same shapes. `Export Raw File` writes the bytes as they leave the camera: a damaged JPEG if the last part is a memory part, otherwise plain RGB pixels with the measures in the name. `Export Folder` sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
+The Export… button opens a short menu, and what it saves is what you see. The picture is written as PNG. In Damage the file holds only what the view shows at its threshold, everything else transparent; for a clip as ProRes 4444, and for a whole folder too. The threshold counts per cell of a large picture, as in the view, so the file has the same shapes. Whole Folder sends every picture of the folder through the camera into a new folder. If a result can no longer be read, its name ends in `_unreadable` and it shows its last readable state.
 
-Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size. The exported raw file is written in one piece so other programs can open it, and its stripes land in other places. Other programs also give up on damage earlier than our own reader.
+Inside the app the file of a large picture is stored in tiles, so damage looks the same at every size.
+
+## The second picture
+
+Mixer, Image buffer, Video chip and File table can work with a second picture. Such a part stores `b: 'next'`, and `render.js` puts in the next picture of the folder just before the work begins; after the last comes the first, and pictures that can't be read are passed over. Projects from before keep the picture that was chosen by hand, or none.
 
 ## Clips
 
-MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. `Export Clip` writes H.264 (MP4), `Export Clip as ProRes` a MOV, both at sensor size. A frame that can no longer be read repeats the one before.
+MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. Export writes a clip as H.264 (MP4) or ProRes (MOV), both at sensor size. A frame that can no longer be read repeats the one before.
 
 The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. Fingers up is more, whichever way the Mac scrolls. All damage on it happens at that resolution; the finished picture keeps its size. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
 
 ## Large pictures
 
-The input has a sensor size (menu Device > Sensor Size, 3 megapixels unless changed, 24 at most). Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
+The sensor is as large as the picture, up to 24 megapixels, for a clip up to 3 (`Bytes.mega`). Projects from version 1.0 keep the size they were saved with. Every part was tuned on a picture of about 900 x 600. A larger one is read in several passes, each of that size, so a fault looks the same at every size and a preview shows what the export will show. While something moves, one thread makes previews; when it rests, another computes the exact picture. That one is shown and exported.
 
 `tests/engine.js` holds a checksum for every part. If one changes, cameras that people saved give another picture: change it only on purpose.
 
 `ui/engine/jpeg.js` replaced jpeg-js, whose rounding tables and settings it keeps. The licences of jpeg-js and of the encoder it builds on are in `ui/JPEG-LICENSE.txt`.
 
 The app itself never goes online. The coffee link in the window for saving a device opens in your browser, and only when you click it; its address is fixed in `shell/main.swift`.
+
+## What was taken out
+
+Older projects must open and look the same. So nothing that was removed from the app is removed from the engine: in `parts.js`, `old` sockets and `rare` dials only show while something uses them, `gone` choices only while they are chosen, `was` fields only while they are damaged (the part then shows its whole old face, see `oldFace`), and parts that left their drawer still work.

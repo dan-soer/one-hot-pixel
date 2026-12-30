@@ -1,6 +1,6 @@
 /* Sends a picture through the parts on the bench: follows the cables, asks faults.js for each part, puts converters where the
    kind of data changes, and remembers what it has already worked out.
-   ctx: {source, media, stages, pause, exp, frame, fps, width, height, cell, unit}. flat: a file in one piece, for other programs, and not in tiles. cell: passes over a large picture, see bytes.js.
+   ctx: {source, media, stages, pause, exp, frame, fps, width, height, cell, unit}. cell: passes over a large picture, see bytes.js.
    A clip also has frames, keys (where its full pictures are) and film, a name for it. source(node, frame) gives any of its frames. short: a preview may
    follow the movement over the last few frames only.
    unit: how large this picture is compared with one of the usual size, 1 unless it is a quick preview. */
@@ -43,7 +43,7 @@ const Engine=(function(){
   let B=null;const side=edgeTo(g,id,1),m=n.p.b&&ctx.media&&ctx.media(n.p.b);
   if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;const f=(ctx.frame||0)%(m.frames||1);B={key:'b'+n.p.b+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
   const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='sensor'&&n.p.fps||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
-  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+(ctx.flat?'flat':'')+'u'+(ctx.unit||1));
+  const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+'u'+(ctx.unit||1));
   let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
   if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};t.done.set(at,key);
   return {key,pkt};
@@ -59,7 +59,7 @@ const Engine=(function(){
  // ---------- parts
  const LIVE={clock:'clock',readout:'readout',residue:'residue'};
  async function apply(g,n,A,B,ctx,seen,depth){
-  const q=n.p,t=n.type,seed=q.seed|0,z=q.z||{},lv=q.live||{},d=q.d||{},cell=ctx.cell||1,tile=ctx.flat?1:cell,unit=ctx.unit||1,wires=Sig.attach(g,n,ctx.frame||0,ctx.fps||12);
+  const q=n.p,t=n.type,seed=q.seed|0,z=q.z||{},lv=q.live||{},d=q.d||{},cell=ctx.cell||1,tile=cell,unit=ctx.unit||1,wires=Sig.attach(g,n,ctx.frame||0,ctx.fps||12);
   /* a seed that is new with every exposure */
   const now=Math.floor(H(((ctx.exp||0)*7919+(ctx.frame||0)*104729+seed)|0)*2e9);
   const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),tile),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
@@ -76,12 +76,12 @@ const Engine=(function(){
     const cut=w.cut.map((c,i)=>c===2&&H(now+i*77)<.55);if(cut.some(Boolean))p=each(p,x=>F.wires(x,{cut}));
     return F.wells(p,{faults:Object.keys(lv).filter(k=>lv[k]).map((k,i)=>({kind:LIVE[k],x:.5,y:H(now+i*13),seed:now+i*991})),seed:0},cell);}
    case 'clock':case 'adc':return each(rgb(),x=>F[t](F[t](x,{...d,faults:z,seed,wires,keep:keepT}),{faults:lv,seed:now,keep:keepL}));
-   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},flat=A.pkt.kind==='file',s={from:L.from,opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:t==='board'?Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)):[],swing:60*unit,step:flat?1:3,seed,wires,keep:keepT},lines=q.loose||[];
+   case 'bus':case 'board':{const L=q.lines||{cut:[],short:[]},pulled=b=>t==='bus'&&d['lag'+b]>0,flat=A.pkt.kind==='file',s={from:L.from,opens:Array.from({length:8},(_,i)=>L.cut.includes(i)),shorts:L.short.map(s=>({a:s[0],b:s[1],seed:3})),lag:Array.from({length:8},(_,b)=>Math.round((d['lag'+b]||0)*unit)),swing:60*unit,step:flat?1:3,seed,/* on a line that was pulled a signal swings the pull, on a straight one it flips the bit */wires:wires.map(w=>/^bit\d$/.test(w.port)&&pulled(w.port[3])?{...w,port:'lag'+w.port[3]}:w),keep:keepT},lines=q.loose||[];
     return each(A.pkt,x=>{const p=F.bus(x,s);return lines.length?F.flaky(p,{lines,seed:now}):p;});}
    case 'buffer':{const p=rgb(),b=B&&resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>{const o=b&&same(b);return F.buffer(F.buffer(x,{faults:z,seed,wires,keep:keepT},o),{faults:lv,seed:now},o);});}
    case 'processor':{const own=(q.quant||[]).some(v=>v!=null);return each(rgb(),x=>{const p=F.processor(x,{faults:z,matrix:q.matrix,seed,wires,keep:keepT});return own?Jpeg.decode(Jpeg.encode(p,88,q.quant)):p;});}
-   case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
-   case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=ctx.flat?cell:(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:lv.write},seed:now},by);return f;}
+   case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power&&!z.address)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(z.address)f=F.controller(f,{faults:{address:z.address},seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
+   case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:Math.min(5,lv.write),bad:Math.max(0,lv.write-5)},seed:now},by);return f;}
    case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
    case 'video':return ctx.frames>1?film(g,n,A,ctx,seen,depth):video(n,A,B,cell,wires);
    case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const i=c.port.indexOf('.');return i<0?[]:[{...c,to:c.port.slice(0,i),port:c.port.slice(i+1)}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}

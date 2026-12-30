@@ -19,12 +19,12 @@ One Hot Pixel is a Mac app. You build a small digital camera on a workbench, dam
 |---|---|
 | ![The CCD sensor, opened up](docs/images/sensor.png) | **Open a part and break it.** Scratch or heat the sensor, turn its dials, plug its wires in somewhere else. Right-click repairs. |
 | ![The video chip with one full picture taken out](docs/images/datamosh.png) | **Datamosh clips.** Take a full picture out of the video chip, and the old one is pushed around by the new movement. |
-| ![The Damage view with histogram, vectorscope and audio wave](docs/images/damage.png) | **See only the damage.** Everything else becomes transparent, and that is how you can export it too. |
+| ![The Damage view with its slider and the histogram](docs/images/damage.png) | **See only the damage.** Everything else becomes transparent, and that is how you can export it too. |
 
 - **Devices:** save a few parts, or the whole camera, as a device and hand it on as a file. It never contains your pictures.
 - **Variants:** every visit to a part that changes something is kept. Go back to any of them and branch off.
-- **Signals:** plug an oscillator into a dial, a wire or a clock.
-- **Export:** PNG, MP4, ProRes, whole folders, or the raw damaged file.
+- **Signals:** plug an oscillator into a dial, a wire or a clock, or two into each other.
+- **Export:** PNG, MP4, ProRes, or a whole folder.
 - **Offline:** the app itself never goes online.
 
 ## Build it
@@ -38,13 +38,13 @@ cd one-hot-pixel
 open "build/One Hot Pixel.app"
 ```
 
-Then drop a picture, a folder or a clip on the window. Hold ⌥ over anything to read what it does. The whole manual is under `Help > Manual`.
+Then drop a picture, a folder or a clip on the window. Hold ⌥ over a part to read what it does. A short introduction opens the first time you start the app; it stays under `Help > Introduction`, and the whole manual is under `Help > Manual`.
 
 ## Take part
 
 Share a device, report a bug or suggest a part: [open an issue](https://github.com/dan-soer/one-hot-pixel/issues/new/choose). If you want to change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and [how it works](docs/how-it-works.md).
 
-If One Hot Pixel saved an old camera, you can [buy us a coffee ☕](https://buymeacoffee.com/dan.soer).
+If One Hot Pixel saved an old camera, you can [buy me a coffee ☕](https://buymeacoffee.com/dan.soer).
 
 ## Who made it
 

@@ -126,10 +126,17 @@ const Faults=(function(){
     is mixed in, d the rest. Echoes read from o, so they hear themselves. Small functions of their own, because that is faster */
  const cut1=v=>v<-1?-1:v>1?1:v;
  const FX={
-  delay(a,o,n,m,d,q){const t=Math.max(1,Math.round((q.ms||40)*RATE/1000)),f=(q.feedback??40)/100;for(let i=0;i<n;i++){const x=a[i];o[i]=cut1(x*d+(x+(i>=t?o[i-t]:0)*f)*m);}},
+  delay(a,o,n,m,d,q){const t=Math.max(1,Math.round((q.ms||40)*RATE/1000)),f=(q.feedback??40)/100;
+   /* Wobble: the echo comes up to 8 ms later and back again, 0.6 times a second. With hardly any time it is what the Flanger did */
+   if(q.wobble>0){const T=table(q,'wobble',()=>{const s=new Int32Array(n),p=q.wobble/100;for(let i=0;i<n;i++)s[i]=t+Math.round(RATE*.008*p*(.5+.5*Math.sin(TAU*.6*i/RATE)));return s;});for(let i=0;i<n;i++){const x=a[i],w=T[i];o[i]=cut1(x*d+(x+(i>=w?o[i-w]:0)*f)*m);}return;}
+   for(let i=0;i<n;i++){const x=a[i];o[i]=cut1(x*d+(x+(i>=t?o[i-t]:0)*f)*m);}},
   reverb(a,o,n,m,d,q){const [A,B,C,D]=[1,2,3,4].map(k=>Math.round((q.decay||300)*RATE/1000*k/5)),[e,f,g,h]=[1,2,3,4].map(k=>Math.pow((q.diffusion??55)/100,k)/2);
    for(let i=0;i<n;i++){const x=a[i];let s=0;if(i>=A){s+=o[i-A]*e;if(i>=B){s+=o[i-B]*f;if(i>=C){s+=o[i-C]*g;if(i>=D)s+=o[i-D]*h;}}}o[i]=cut1(x*d+(x+s)*m);}},
-  filter(a,o,n,m,d,q){const k=1-Math.exp(-TAU*(q.cutoff||1000)/RATE),hi=q.mode==='high',band=q.mode==='band';let low=0;for(let i=0;i<n;i++){const x=a[i];low+=k*(x-low);o[i]=cut1(x*d+(hi?x-low:band?(x-low)*.6:low)*m);}},
+  /* nine sliders: the signal is split where two neighbours meet, and every stretch comes back as loud as its slider stands. All at 100 % is the signal itself.
+     A filter from before the sliders has a cutoff instead */
+  filter(a,o,n,m,d,q){if(q.b0!==undefined){const g=Array.from({length:9},(_,i)=>(q['b'+i]??100)/100),K=Float64Array.from({length:8},(_,i)=>1-Math.exp(-TAU*63*2**(i+.5)/RATE)),G=Float64Array.from({length:8},(_,i)=>g[i]-g[i+1]),L=new Float64Array(8),top=g[8];
+    for(let i=0;i<n;i++){const x=a[i];let y=top*x;for(let j=0;j<8;j++)y+=G[j]*(L[j]+=K[j]*(x-L[j]));o[i]=cut1(x*d+y*m);}return;}
+   const k=1-Math.exp(-TAU*(q.cutoff||1000)/RATE),hi=q.mode==='high',band=q.mode==='band';let low=0;for(let i=0;i<n;i++){const x=a[i];low+=k*(x-low);o[i]=cut1(x*d+(hi?x-low:band?(x-low)*.6:low)*m);}},
   flanger(a,o,n,m,d,q){const f=(q.feedback??40)/100,T=table(q,'slide',()=>{const t=new Int32Array(n),k=q.rateHz??.5,p=(q.depth??50)/100;for(let i=0;i<n;i++)t[i]=Math.max(1,Math.round(RATE*.001*(1+p*8*(.5+.5*Math.sin(TAU*k*i/RATE)))));return t;});for(let i=0;i<n;i++){const x=a[i],t=T[i];o[i]=cut1(x*d+(x+(i>=t?o[i-t]:0)*f)*m);}},
   compressor(a,o,n,m,d,q){const up=4*RATE/1000,down=60*RATE/1000,th=(q.threshold??40)/100,r=q.ratio||4;let e=0;for(let i=0;i<n;i++){const x=a[i],v=x<0?-x:x;e+=v>e?(v-e)/up:(v-e)/down;o[i]=cut1(x*d+(e>th?x*((th+(e-th)/r)/(e>.001?e:.001)):x)*m);}},
   bitcrusher(a,o,n,m,d,q){const L=2**clamp(q.bits??4,1,16)/2,st=Math.max(1,Math.round(q.step||3));for(let i=0;i<n;){const y=Math.round(a[i]*L)/L*m;for(const e=Math.min(n,i+st);i<e;i++)o[i]=cut1(a[i]*d+y);}},

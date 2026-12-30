@@ -2,6 +2,7 @@
    what a camera can have is taken over. Numbers stay in their range, unknown things fall away, a broken structure is refused.
    What this app has written itself passes unchanged. */
 const Check=(function(){
+ const WAS={feedback:55,mix:70};
  const bad=why=>{throw Error(why||'damaged');},obj=o=>o&&typeof o==='object'&&!Array.isArray(o),list=(a,max)=>Array.isArray(a)?a.length>max?bad('too large'):Array.from(a):[];
  const num=(v,a,b)=>typeof v==='number'&&isFinite(v)?Math.max(a,Math.min(b,v)):null,int=(v,a,b)=>{v=num(v,a,b);return v===null?null:Math.round(v);};
  const text=(v,max)=>typeof v==='string'?v.slice(0,max):'',id=v=>typeof v==='string'&&/^[a-z]\d{1,9}$/.test(v)?v:bad();
@@ -9,7 +10,7 @@ const Check=(function(){
  /* the same keys in the same order, each through its own check */
  const pick=(o,rules)=>{const r={};for(const k of Object.keys(o)){const f=Object.prototype.hasOwnProperty.call(rules,k)&&rules[k];if(!f)continue;const v=f(o[k]);if(v!==null&&v!==undefined)r[k]=v;}return r;};
  const plus=(o,d)=>{const r={...o};for(const k in d)if(!(k in r))r[k]=d[k];return r;};
- const steps=o=>{if(!obj(o))return null;const r={};for(const k of Object.keys(o).slice(0,40))if(/^[a-z]{1,16}$/i.test(k)){const v=int(+o[k],0,5);if(v!==null)r[k]=v;}return r;};
+ const steps=o=>{if(!obj(o))return null;const r={};for(const k of Object.keys(o).slice(0,40))if(/^[a-z]{1,16}$/i.test(k)){const v=int(+o[k],0,9);/* more than 5 only the write pin of the controller, see STEPS */if(v!==null)r[k]=v;}return r;};
  const MARK=/^(scratch|leak)$/,CELL=/^(bad|wear|erase|leak|flip)$/,seed=v=>int(v,-2147483648,4294967295);
  /* the hand can't draw further than this in one go, see paintMove in app.js. The engine takes a step every half pixel, so a longer way would fill the memory */
  const FAR=100,short=l=>{let d=0;for(let i=1;i<l.length;i++){d+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(d>FAR)return l.slice(0,i);}return l;};
@@ -18,18 +19,19 @@ const Check=(function(){
  const lines=v=>int(v,0,7);
  function dials(type){const P=PARTS[type],R={};(P.dials||[]).forEach(k=>R[k[0]]=v=>num(v,k[2],k[3]));if(P.sel)R[P.sel[0]]=v=>int(v,0,P.sel[1].length-1);return R;}
  /* media: turns what stands for a picture in the file into the id it has here, or null */
- function settings(type,p,media){const P=PARTS[type],R={seed,b:v=>media(v),z:steps,live:steps,d:v=>obj(v)?pick(v,dials(type)):null,
-   marks:marks(type),wires:v=>obj(v)&&Array.isArray(v.routes)&&Array.isArray(v.cut)?{routes:[0,1,2,3].map(i=>int(v.routes[i],0,9)??[0,1,2,4][i]),cut:[0,1,2,3].map(i=>int(v.cut[i],0,2)??0)}:null,
+ function settings(type,p,media){const P=PARTS[type],R={seed,b:v=>v==='next'?v:media(v),z:steps,live:steps,d:v=>obj(v)?pick(v,dials(type)):null,
+   marks:marks(type),wires:v=>obj(v)&&Array.isArray(v.routes)&&Array.isArray(v.cut)?{routes:[0,1,2,3].map(i=>int(v.routes[i],0,4)??[0,1,2,4][i]),cut:[0,1,2,3].map(i=>int(v.cut[i],0,2)??0)}:null,
    lines:v=>obj(v)?{cut:some(v.cut,lines,64),short:some(v.short,q=>Array.isArray(q)&&lines(q[0])!==null&&lines(q[1])!==null?[lines(q[0]),lines(q[1])]:null,64),...(Array.isArray(v.from)&&v.from.length===8&&v.from.every(q=>lines(q)!==null)?{from:v.from.map(lines)}:{})}:null,
    loose:v=>some(v,lines,64),drop:v=>some(v,q=>int(q,0,1e7),9999),
    links:v=>some(v,l=>obj(l)&&/^(link|jump|cross|end|loop)$/.test(l.k)&&num(l.x,0,.9999)!==null&&(l.k==='end'||num(l.to,0,.9999)!==null)?pick(l,{k:q=>q,x:q=>num(q,0,.9999),to:q=>num(q,0,.9999)}):null,2000),
    patches:v=>some(v,l=>obj(l)&&num(l.x,0,.99999)!==null&&int(l.v,0,255)!==null?pick(l,{x:q=>num(q,0,.99999),v:q=>int(q,0,255),n:q=>int(q,1,1e6)}):null,2000),
    quant:v=>list(v,128).map(q=>int(q,1,255)),matrix:v=>list(v,9).map(q=>int(q,-200,200))};
-  if(type==='in'){R.mp=v=>[1,3,6,12,24].includes(v)?v:null;}
+  if(type==='in'){R.mp=v=>[0,1,3,6,12,24].includes(v)?v:null;}
   if(type==='sensor'){R.res=v=>int(v,8,30000);R.fps=v=>int(v,1,60);}
+  if(type==='osc')R.join=v=>/^(×|\+|AM|gate|XOR)$/.test(v)?v:null;
   if(P.g==='fx'||type==='waveform')R.order=v=>v==='planar'?v:null;
   if(P.opts)R[P.opts[0]]=v=>P.opts[1].includes(v)?v:null;
-  const r=pick(p,R);if(P.dials){r.d=r.d||{};P.dials.forEach(k=>{if(r.d[k[0]]===undefined)r.d[k[0]]=k[4];});}if(P.sel){r.d=r.d||{};if(r.d[P.sel[0]]===undefined)r.d[P.sel[0]]=1;}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
+  const r=pick(p,R);if(P.dials){r.d=r.d||{};/* a delay from before the wobble dial: what it does not say meant something else then */const was=type==='delay'&&r.d.wobble===undefined?WAS:{};/* and a filter without sliders has only its cutoff */const bare=type==='filter'&&r.d.b0===undefined;P.dials.forEach(k=>{if(bare&&/^b\d$/.test(k[0]))return;if(r.d[k[0]]===undefined)r.d[k[0]]=was[k[0]]??k[4];});}if(P.sel){r.d=r.d||{};if(r.d[P.sel[0]]===undefined)r.d[P.sel[0]]=1;}if(P.opts&&r[P.opts[0]]===undefined)r[P.opts[0]]=P.opts[1][0];return r;}
  const by=v=>text(v,28),note=v=>text(v,240),name=v=>text(v,40)||'Device',socks=v=>some(v,s=>Array.isArray(s)&&/^[a-z]\d{1,9}$/.test(s[0])&&/^[\w.]{1,120}$/.test(s[1])?[s[0],s[1]]:null,400);
  const based=v=>some(v,q=>obj(q)?{name:name(q.name),by:by(q.by)}:null,20);
  /* the input modulator existed for a day; its cable is joined again where it sat */
@@ -41,7 +43,7 @@ const Check=(function(){
   if(nodes.filter(n=>n.type==='in').length!==1||nodes.filter(n=>n.type==='out').length!==1)bad();
   const used=new Set(),taken=new Set(),once=v=>{v=id(v);if(used.has(v))bad();used.add(v);return v;},isI=n=>Sig.isI(n);
   const edges=some(o.edges,e=>{if(!obj(e))bad();const a=has.get(e.from),b=has.get(e.to),p=e.port===1?1:0;if(!a||!b||a.type==='out'||b.type==='in'||isI(a)||isI(b)||taken.has(b.id+'/'+p))return null;taken.add(b.id+'/'+p);return pick(e,{id:once,from:v=>v,to:v=>v,port:v=>v===1?1:0,conv:v=>/^(raw|planar|clean|decode)$/.test(v)?v:null,cut:v=>v?1:null});},4000);
-  const patch=some(o.patch,c=>{if(!obj(c))return null;const a=has.get(c.from),b=has.get(c.to);if(!a||!b||!isI(a)||typeof c.port!=='string'||!/^([a-z]\d{1,9}\.){0,8}[A-Za-z]\w{0,20}$/.test(c.port))return null;if(b.type!=='device'&&!(isI(b)?Sig.TYPES[b.type]:PARTS[b.type].sockets||[]).includes(c.port))return null;return pick(c,{id:once,from:v=>v,to:v=>v,port:v=>v});},4000);
+  const patch=some(o.patch,c=>{if(!obj(c))return null;const a=has.get(c.from),b=has.get(c.to);if(!a||!b||!isI(a)||typeof c.port!=='string'||!/^([a-z]\d{1,9}\.){0,8}[A-Za-z]\w{0,20}$/.test(c.port))return null;if(b.type!=='device'&&!(isI(b)?Sig.TYPES[b.type]:(PARTS[b.type].sockets||[]).concat(PARTS[b.type].old||[])).includes(c.port))return null;return pick(c,{id:once,from:v=>v,to:v=>v,port:v=>v});},4000);
   return {nodes,edges,patch,has};}
  function device(d,media=()=>null,depth=0,count={n:0}){if(!obj(d))bad();const q=parts(d,media,depth,count);
   return pick(plus(d,{look:'',name:''}),{name,by,note,look:v=>Frank.from(v,text(d.name,40)),nodes:()=>q.nodes,edges:()=>q.edges,patch:()=>q.patch,socks:v=>socks(v).filter(s=>q.has.has(s[0])),based});}
