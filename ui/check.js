@@ -14,7 +14,7 @@ const Check=(function(){
  const MARK=/^(scratch|leak)$/,CELL=/^(bad|wear|erase|leak|flip)$/,seed=v=>int(v,-2147483648,4294967295);
  /* the hand can't draw further than this in one go, see paintMove in app.js. The engine takes a step every half pixel, so a longer way would fill the memory */
  const FAR=100,short=l=>{let d=0;for(let i=1;i<l.length;i++){d+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(d>FAR)return l.slice(0,i);}return l;};
- const marks=type=>a=>some(a,m=>{if(!obj(m)||!(type==='flash'?CELL:MARK).test(m.k))return null;const r=pick(m,{k:v=>v==='flip'?'leak':v/* its first name */,x:v=>num(v,0,1),y:v=>num(v,0,1),seed,hot:v=>num(v,0,1),pts:v=>some(v,q=>Array.isArray(q)&&num(q[0],-1,2)!==null&&num(q[1],-1,2)!==null?[num(q[0],-1,2),num(q[1],-1,2)]:null,20000)});if(r.pts)r.pts=short(r.pts);
+ const marks=type=>a=>some(a,m=>{if(!obj(m)||!(type==='flash'?CELL:MARK).test(m.k))return null;const r=pick(m,{k:v=>v==='flip'?'leak':v/* its first name */,x:v=>num(v,0,1),y:v=>num(v,0,1),seed,hot:v=>num(v,0,1),deep:v=>v===1?1:null,pts:v=>some(v,q=>Array.isArray(q)&&num(q[0],-1,2)!==null&&num(q[1],-1,2)!==null?[num(q[0],-1,2),num(q[1],-1,2)]:null,20000)});if(r.pts)r.pts=short(r.pts);
   if(type==='flash')return r.x===undefined?null:r;return r.pts&&r.pts.length?r:null;},5000);
  const lines=v=>int(v,0,7);
  function dials(type){const P=PARTS[type],R={};(P.dials||[]).forEach(k=>R[k[0]]=v=>num(v,k[2],k[3]));if(P.sel)R[P.sel[0]]=v=>int(v,0,P.sel[1].length-1);return R;}

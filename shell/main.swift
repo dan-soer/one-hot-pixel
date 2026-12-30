@@ -40,6 +40,21 @@ final class BenchView: WKWebView {
     }
 }
 
+/// The top edge of the window, where the bar was: it moves the window, a double click does what the Mac is set to.
+final class Grip: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func hitTest(_ p: NSPoint) -> NSView? { window?.styleMask.contains(.fullScreen) == true ? nil : super.hitTest(p) }
+    override func mouseDown(with e: NSEvent) {
+        guard e.clickCount == 2 else { window?.performDrag(with: e); return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": window?.performMiniaturize(nil)
+        case "None": break
+        default: window?.performZoom(nil)
+        }
+    }
+}
+
 final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, NSMenuDelegate,
                   WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
@@ -98,12 +113,20 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         #else
         let Window = NSWindow.self
         #endif
-        window = Window.init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        window = Window.init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
         window.title = appName
+        // no bar at the top: the buttons stand on the workbench, the top edge still moves the window. The title stays for Mission Control and the Dock
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        // the page would leave room for the bar
+        if web.responds(to: Selector(("_setAutomaticallyAdjustsContentInsets:"))) { web.setValue(false, forKey: "automaticallyAdjustsContentInsets") }
         window.contentMinSize = NSSize(width: 960, height: 600)
         let whole = NSView(frame: frame)
         for v in [pane, web!] { v.frame = whole.bounds; v.autoresizingMask = [.width, .height]; whole.addSubview(v) }
+        let grip = Grip(frame: NSRect(x: 0, y: frame.height - 28, width: frame.width, height: 28))
+        grip.autoresizingMask = [.width, .minYMargin]; whole.addSubview(grip)
         pane.material = .hudWindow; pane.blendingMode = .behindWindow; pane.state = .active; pane.isHidden = true
         window.contentView = whole
         if glass, !plain { clear(true) }
@@ -519,6 +542,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
                 catch { reply(nil, error.localizedDescription) }
             }
         case "movieDone":
+            readers.removeAll { $0.key.hasPrefix("film") }     // the export has read its last frame
             guard let m = movies.removeValue(forKey: q["id"] as? String ?? "") else { reply(nil, nil); return }
             m.finish(q["keep"] as? Bool == true) { reply($0 ?? NSNull(), nil) }
         case "saveFolder": newFolder(q["name"] as? String ?? "Pictures") { reply($0, nil) }
@@ -664,17 +688,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         switch c {
         case "undo", "redo": return typing || page[c] as? Bool ?? false
         case "remove": return !typing && page[c] as? Bool ?? false
-        case "play": return !typing && page["clip"] as? Bool ?? false
         case "prev", "next": return page["several"] as? Bool ?? false
-        case "big", "about", "home", "tidy", "shutter", "scopes", "hex", "intro", "tree", "folder":     // single keys belong to the text while you type
-            i.state = (page["on"] as? [String])?.contains(c) == true ? .on : .off
-            return !typing
+        case "big", "about": return !typing     // single keys belong to the text while you type
         case "auto", "light", "dark": i.state = page["look"] as? String == c ? .on : .off; return true
         case "glass":
             i.state = page["glass"] as? Bool == true ? .on : .off
             i.toolTip = plain ? "Reduce transparency is on in System Settings, so nothing shows through." : nil
             return !plain
-        case "image", "compare", "damage": i.state = page["view"] as? String == c ? .on : .off; return !typing
         default: return true
         }
     }
@@ -713,28 +733,23 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         func sys(_ t: String, _ s: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: Selector((s)), keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
-        _ = menu(appName, [page("About \(appName)", "about"), .separator(),
-            sys("Hide \(appName)", "hide:", "h"), sys("Hide Others", "hideOtherApplications:", "h", [.command, .option]), sys("Show All", "unhideAllApplications:"),
-            .separator(), sys("Quit \(appName)", "terminate:", "q")])
-        let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
-        recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
-        _ = menu("File", [page("New Project", "new", "n"), page("Open…", "open", "o"), recent, .separator(),
-            page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
-page("Export…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
-        _ = menu("Edit", [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), .separator(),
-            sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"), page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a")])
-        _ = menu("Bench", [page("Shutter", "shutter", "s", []), page("Repair All", "repairAll"), .separator(),
-            page("Whole Bench", "home", "0", []), page("Clean Up", "tidy", "c", []), .separator(),
-            page("Save as Device…", "saveDevice", "s", [.command, .option]), page("Import Device…", "openDevice")])
         let looks = NSMenu(title: "Appearance"), appearance = NSMenuItem(title: "Appearance", action: nil, keyEquivalent: ""); appearance.submenu = looks
         [page("Automatic", "auto"), page("Light", "light"), page("Dark", "dark"), .separator(), page("Glass Workbench", "glass")].forEach(looks.addItem)
-        _ = menu("View", [page("Picture", "image", "1", []), page("Compare", "compare", "2", []), page("Damage", "damage", "3", []), page("Numbers", "hex", "4", []), .separator(),
-            page("Variants", "tree", "5", []), page("Folder", "folder", "6", []), page("Scopes", "scopes", "g", []), .separator(),
-            page("Previous Picture", "prev", "\u{F700}", .option), page("Next Picture", "next", "\u{F701}", .option), page("Play or Pause", "play"), .separator(),
-            page("Show Picture Only", "big", "f", []), appearance, .separator(),
-            sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control])])
-        NSApp.windowsMenu = menu("Window", [sys("Minimize", "performMiniaturize:", "m"), sys("Zoom", "performZoom:")])
-        NSApp.helpMenu = menu("Help", [page("Introduction", "intro", "?", []), page("Manual", "manual")])
+        // what the bench and the picture have buttons for has no menu. The keys still work: their items are there, but nobody sees them
+        let unseen = [page("Undo", "undo", "z"), page("Redo", "redo", "Z"), sys("Cut", "cut:", "x"), sys("Copy", "copy:", "c"), sys("Paste", "paste:", "v"),
+            page("Delete", "remove", "\u{8}", []), page("Select All", "selectAll", "a"),
+            page("Previous Picture", "prev", "\u{F700}", .option), page("Next Picture", "next", "\u{F701}", .option),
+            page("Show Picture Only", "big", "f", []),
+            sys("Enter Full Screen", "toggleFullScreen:", "f", [.command, .control]), sys("Minimize", "performMiniaturize:", "m")]
+        unseen.forEach { $0.isHidden = true; $0.allowsKeyEquivalentWhenHidden = true }
+        _ = menu(appName, [page("About \(appName)", "about"), .separator(), appearance, .separator(),
+            sys("Hide \(appName)", "hide:", "h"), sys("Hide Others", "hideOtherApplications:", "h", [.command, .option]), sys("Show All", "unhideAllApplications:"),
+            .separator(), sys("Quit \(appName)", "terminate:", "q")] + unseen)
+        let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: ""), recents = NSMenu(title: "Open Recent")
+        recents.delegate = self; recents.autoenablesItems = false; recent.submenu = recents
+        _ = menu("File", [page("New Project", "new"), page("Open…", "open", "o"), recent, .separator(),
+            page("Save Project", "save", "s"), page("Save Project As…", "saveAs", "S"), .separator(),
+            page("Export…", "export", "e"), .separator(), sys("Close", "performClose:", "w")])
         return bar
     }
 }

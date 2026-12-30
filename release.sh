@@ -12,7 +12,7 @@ else codesign --force --options runtime --sign - "$a"; open+=("Not signed by a d
 codesign --verify --strict "$a"
 ln -s /Applications "$tmp/d/Applications"; cp LICENSE "$tmp/d/Licence.txt"
 [[ -n "${SIGN:-}" ]] || cp tools/read-me-first.txt "$tmp/d/Read Me First.txt"   # how to open an app macOS does not know
-dmg="$tmp/$name.dmg"; hdiutil create -quiet -volname "$name" -srcfolder "$tmp/d" -format UDZO -fs HFS+ "$dmg"
+dmg="$tmp/$name.dmg"; hdiutil create -quiet -volname "$name" -srcfolder "$tmp/d" -format ULMO -fs HFS+ "$dmg"
 if [[ -n "${SIGN:-}" ]]; then codesign --timestamp --sign "$SIGN" "$dmg"
   if [[ -n "${NOTARY:-}" ]]; then xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY" --wait; xcrun stapler staple "$dmg"; else open+=("Not yet checked by Apple (NOTARY is missing)."); fi; fi
 mv -f "$dmg" "build/$name.dmg"; hdiutil verify -quiet "build/$name.dmg"

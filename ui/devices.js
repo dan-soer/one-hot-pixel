@@ -68,8 +68,6 @@ const Kit=(function(){
  const blob=(L,P,w=0,k='b oo')=>L.P(cr(P,1),w,k),soft=(L,P,w=0,k='d')=>L.L(cr(P),w,k);
  const ball=(L,u,v,r,k='b',w=0)=>{const q=L.s2(u,v,w);return `<circle class="${k} oo" cx="${f(q[0])}" cy="${f(q[1])}" r="${f(r*L.g)}"/>`;};
  const smoke=(L,u,v,w=0,s=1,h=5)=>two(soft(L,[[u,v],[u-2.5*s,v+h],[u+2*s,v+2*h],[u-1*s,v+3*h],[u+2*s,v+4*h]],w,'o no'),soft(L,[[u,v],[u+2.5*s,v+h],[u-2*s,v+2*h],[u+1*s,v+3*h],[u-2*s,v+4*h]],w,'o no'));
- /* a pipe clamp round something upright */
- const clamp=(L,r,z,h=3.5)=>L.N([[r,z],[r,z+h]],{c:'m',t:'m'})+L.S([r*.55,z+h/2,r*.8],[r*.55,z+h/2,r*.8+3.5],1.3,{c:'b'});
  const eye=(L,u,v,r,d,w=0)=>{const n=nrm([d*.55+.55,-d*.55+.55,.35]),c=L.pt(u,v,w),R=r*L.g;const q=k=>c.map((x,i)=>x+n[i]*R*k);return ball(L,u,v,r,'wt',w)+poly(loop(q(.82),n,R*.55,28),'y')+poly(loop(q(.93),n,R*.27,20),'i');};
 
  const wheel=(F,r,w,a)=>{let s=F.P(circ(0,0,r,64),-w,'o no');for(let i=0;i<20;i++){const [u,v]=cs(i*18+a,r);s+=F.L([[u,v,-w],[u,v,w]],0,'d');}for(let i=0;i<5;i++)s+=F.L([[0,0],cs(i*72+a*4,r)],-w,'d');return s;};
@@ -87,7 +85,6 @@ const Kit=(function(){
  const crack=(L,u,v,a=0,k=1,w=.1)=>{const R=([x,y])=>[u+k*(x*Math.cos(a)-y*Math.sin(a)),v+k*(x*Math.sin(a)+y*Math.cos(a))];return L.L([[-3,-3.500],[0,-.5],[2.500,-1],[5.500,2],[8,1.300],[12,5],[14,4.600]].map(R),w,'d2')+L.L([[2.500,-1],[4,-4]].map(R),w,'d')+[[1.500,-3.500,.2,2.500],[8.500,-1.200,7,5]].map(([a,b,c,d])=>L.L([[a,b],[c,d]].map(R),w+.2,'d2')).join('');};
  /* fingers with a nail, arm with a fist holding something, eyes, teeth, ear, bulb, tap */
  const fist=(L,item,len=20,r=5.4)=>{const o=len-20,m=([u,v,w])=>[u,v+o,w||0];return taper(L,[[0,0],[0,len*.5],[-.5,27+o]],r,5)+item+heap(L,[[-2,31+o,7],[-1,36+o,7.2],[0,41+o,6.5]])+[0,1,2,3].map(i=>hose(L,[[-1.5,43.5-i*4.6,5],[4,43.7-i*4.6,6],[7.5-(i===3?1.5:0),43-i*4.6,5]].map(m),2.3)).join('')+hose(L,[[-7.5,34,5],[-6.5,41,6.5],[-1,45.5,7],[3.5,45,7]].map(m),2.4);};
- const bulb=(L,u,v,r,w=0,k='y')=>ball(L,u,v,r,k,w)+soft(L,[[u-r*.45,v-r*.2],[u-r*.2,v+r*.35],[u,v-r*.1],[u+r*.2,v+r*.35],[u+r*.45,v-r*.2]],w,'d');
  /* a tentacle, suckers along one side */
  const tent=(L,P,r0,r1,sd=1)=>{const q=cr(P,0,12),n=q.length-1;let s=taper(L,P,r0,r1),next=.12;for(let i=1;i<n;i++){const t=i/n,r=r0+(r1-r0)*t;if(t<next)continue;next=t+.012*r+.045;const d=nrm([q[i+1][0]-q[i-1][0],q[i+1][1]-q[i-1][1],0]);s+=L.D(q[i][0]-d[1]*r*.5*sd,q[i][1]+d[0]*r*.5*sd,Math.max(.6,r*.27),q[i][2]||0,'wt e');}return s;};
  const plug=(L,u,v,k=1)=>L.X(box(u-4*k,v,u+4*k,v+8*k),-2,2)+L.S([u-2.2*k,v+8*k,0],[u-2.2*k,v+13*k,0],.7)+L.S([u+2.2*k,v+8*k,0],[u+2.2*k,v+13*k,0],.7);

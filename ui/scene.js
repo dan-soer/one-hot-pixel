@@ -1,7 +1,6 @@
 /* The pictures that go into the camera: opened ones, and the generated test pictures. No third-party images. */
 const Scene=(function(){
  const H=Bytes.hash;
- const lerp=(a,b,t)=>a+(b-a)*t;
  function grain(c,amt,seed){const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){const n=(H(i*7+seed)-.5)*amt;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(im,0,0);}
  const PAL={
   dusk:{sky:['#16203f','#5a3f6d','#d8685a','#ffc27a'],sun:'#fff0c4',far:['#4a3a5e','#33304f','#1f2239'],win:'#ffd27a',water:['#e88c68','#4a3a66','#101830'],lit:.62},
@@ -43,8 +42,9 @@ const Scene=(function(){
  /* Where the chip puts its full pictures: every now and then, and wherever a new scene begins. The clip is shown in 48 fields */
  function reel(F,cuts){const N=Math.min(48,F),at=i=>Math.floor(i*F/N),every=F>240?4:12,slot=Array.from({length:N},(_,i)=>({f:at(i),key:i%every===0}));for(const c of cuts||[]){if(c<1||c>=F)continue;let i=Math.min(N-1,Math.floor(c*N/F));while(i<N-1&&at(i+1)<=c)i++;while(at(i)>c)i--;if(i===0||slot[i].cut)i=Math.min(N-1,i+1);if(!slot[i].cut)slot[i]={f:c,key:true,cut:true};}return {slot,keys:slot.filter(s=>s.key).map(s=>s.f)};}
  /* Frames of a clip, as the Mac reads them. Those already seen are remembered, and the next one is asked for early */
+ const room={bytes:14e7};
  function reading(m){const seen=new Map();let sum=0,last='';const get=(w,h,f)=>{const k=w+'x'+h+'/'+f;let p=seen.get(k);if(p){seen.delete(k);seen.set(k,p);return p;}
-   p=(async()=>{const r=await fetch(`/frame/${self.name||'window'}/${m.src}/${w}/${h}/${f}`);if(!r.ok)throw Error(await r.text());return {kind:'rgb',bytes:new Uint8Array(await r.arrayBuffer()),width:w,height:h,order:'interleaved'};})();p.size=w*h*3;p.catch(()=>{if(seen.delete(k))sum-=p.size;});seen.set(k,p);sum+=p.size;for(const [q,o] of seen){if(sum<=14e7||seen.size<4)break;seen.delete(q);sum-=o.size;}return p;};
+   p=(async()=>{const r=await fetch(`/frame/${self.name||'window'}/${m.src}/${w}/${h}/${f}`);if(!r.ok)throw Error(await r.text());return {kind:'rgb',bytes:new Uint8Array(await r.arrayBuffer()),width:w,height:h,order:'interleaved'};})();p.size=w*h*3;p.catch(()=>{if(seen.delete(k))sum-=p.size;});seen.set(k,p);sum+=p.size;for(const [q,o] of seen){if(sum<=room.bytes||seen.size<4)break;seen.delete(q);sum-=o.size;}return p;};
   return async(w,h,f)=>{const p=get(w,h,f);if(last===w+'x'+(f-1)&&f+1<m.frames)get(w,h,f+1);last=w+'x'+f;return p;};}
  function item(d){const m={frames:1,kind:'photo',id:'m'+(++uid),...d},made=new Map();
   m.canvas=(w,h,f=0)=>{const k=w+'x'+h+(f?'/'+f:'');let c=made.get(k);if(c)return c;if(m.gen){c=mk(w,h);PIC[m.gen[0]](c,m.frames>1?f/m.frames:m.gen[1],m.gen[2]);grain(c,15,3+f);}else c=draw(w,h,m.base);if(made.size>(m.frames>1?60:5))made.delete(made.keys().next().value);made.set(k,c);return c;};
@@ -62,5 +62,5 @@ const Scene=(function(){
  const clip=()=>item({name:'harbour-garden.mov',kind:'clip',gen:['film'],W0:900,H0:600,frames:48,fps:12,step:[1,12],cuts:[24]});
  /* opens a file: its size and the small copy */
  async function peek(file){const b=await createImageBitmap(file),k=Math.min(1,SMALL/Math.max(b.width,b.height)),r={W0:b.width,H0:b.height,base:draw(Math.round(b.width*k),Math.round(b.height*k),b)};b.close();return r;}
- return {item,series,clip,reel,peek,mk,rgbOf};
+ return {item,series,clip,reel,peek,mk,rgbOf,room};
 })();

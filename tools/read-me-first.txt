@@ -20,7 +20,7 @@ START
 
 Drop a picture, a folder or a clip on the window. Click a part to open it, click
 inside to damage it, right-click to repair it. Hold the Option key over anything
-to read what it does. The whole manual is under Help > Manual.
+to read what it does. The whole manual is under One Hot Pixel > About.
 
 Your original files are never changed. The app does not connect to the internet.
 

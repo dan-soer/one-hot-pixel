@@ -26,9 +26,9 @@ const Bar=(function(){
  const block=(w,d,c)=>{const y=UP+d+TOP;return P(`M0 ${UP+d}H${f(w)}V${y}H0Z`,c+' bz')+P(`M0 ${y}H${f(w)}V${LIP}H0Z`,'f-md bz')+R(.6,y+1.5,w-1.2,LIP-y-2.7,'dk');};
  /* the name stands below the symbol as long as it fits */
  const key=(w,k,st,n)=>{const d=st===1?HELD:st?DOWN:0,t=n&&n.length*5.1+4<=w;return G(.5,.5,block(w,d,'f-hi')+D(k,w/2,UP+d+(t?14:TOP/2),Math.min(t?18:20,w-8),st===2?'lit':st?'on':'')+(t?T(w/2,UP+d+33,n,'lb'+(st?' on':'')):''));};
- /* the space between Damage and the keys for what opens below is closed with a plate. The logo stands on it, with the name below as long as there is room */
- function rightPlan(w){const g=w>=340?80:32,q=(w-1-g)/4,X=i=>i===0?-1:Math.round(i*q+g),e=Math.round(q);return {keys:Array.from({length:4},(_,i)=>[X(i),(i===0?e:X(i+1))-X(i)]),plate:[e,X(1)-e]};}
- const board=(w,p)=>G(p.plate[0]+.5,.5,block(p.plate[1],0,'plt')+(p.plate[1]>70?T(p.plate[1]/2,UP+33,'One Hot Pixel','lb'):''));
+ /* the logo stands on a plate in the middle, between Scopes and Variants. It gets narrower with the window */
+ function rightPlan(w){const g=clamp(Math.round(w*.1),32,80),q=(w-1-g)/4,X=i=>i===0?-1:Math.round(i*q+(i>1?g:0)),e=Math.round(2*q);return {keys:Array.from({length:4},(_,i)=>[X(i),(i===1?e:X(i+1))-X(i)]),plate:[e,X(2)-e]};}
+ const board=(w,p)=>G(p.plate[0]+.5,.5,block(p.plate[1],0,'plt'));
  const lip=w=>R(0,LIP+.5,w,H-LIP,'f-md')+P(`M0 ${LIP+.5}H${w}`,'bz');
  return {H,leftPlan,rightPlan,front,push,key,board,lip};
 })();

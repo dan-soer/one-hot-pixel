@@ -38,7 +38,7 @@ cd one-hot-pixel
 open "build/One Hot Pixel.app"
 ```
 
-Then drop a picture, a folder or a clip on the window. Hold ⌥ over a part to read what it does. A short introduction opens the first time you start the app; it stays under `Help > Introduction`, and the whole manual is under `Help > Manual`.
+Then drop a picture, a folder or a clip on the window. Hold ⌥ over a part to read what it does. A short introduction opens the first time you start the app; the ? on the workbench opens it again, and the whole manual is under `One Hot Pixel > About`.
 
 ## Take part
 

@@ -4,7 +4,7 @@
    Unsaved work is written to a safe place all the time, and comes back after a crash. shell/Store.swift keeps it. */
 const Project=(function(){
  /* 2: something in it is unknown to the first version, which would drop it without a word */
- const VERSION=2,fresher=o=>{if(!o||typeof o!=='object')return false;if(Array.isArray(o))return o.some(fresher);if(o.type==='filter'&&o.p&&o.p.d&&o.p.d.b0!==undefined||o.type==='osc'&&o.p&&o.p.join)return true;
+ const VERSION=2,fresher=o=>{if(!o||typeof o!=='object')return false;if(Array.isArray(o))return o.some(fresher);if(o.k==='leak'&&o.deep||o.type==='filter'&&o.p&&o.p.d&&o.p.d.b0!==undefined||o.type==='osc'&&o.p&&o.p.join)return true;
   const end=(l,id,port)=>{const n=(l||[]).find(k=>k.id===id),m=String(port).match(/^([^.]+)\.(.+)$/);return n&&n.dev&&m?end(n.dev.nodes,m[1],m[2]):!!n&&n.type==='osc'&&port==='b';};
   return Array.isArray(o.patch)&&o.patch.some(c=>c&&end(o.nodes,c.to,c.port))||Object.values(o).some(fresher);},vers=q=>fresher(q)?2:1,FOLDER=300e6,enc=new TextEncoder(),MAGIC='databand';
  let app=null,doc=null,saved=null,kept=null,busy=false,broke=false,timer=0,chain=Promise.resolve();const copied=new Set(),waits=[];

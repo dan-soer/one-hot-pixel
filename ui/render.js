@@ -2,11 +2,13 @@
    "back" the small pictures of the variants, the left side of Compare and the numbers on a card, "files" opens pictures. */
 const Render=(function(){
  let n=0;const MB={quick:200e6,front:600e6,back:250e6,files:1e6};
- function start(name){const o={jobs:new Map(),has:new Set(),w:new Worker('worker.js',{name})};o.w.postMessage({limit:MB[name]||250e6});
-  const fail=msg=>{o.w.terminate();const l=[...o.jobs.values()];Object.assign(o,start(name));l.forEach(f=>f({ok:false,kind:'error',msg}));};
+ /* an export with several lanes gives each of them a different frame, so there is little to remember */
+ function start(name,few,o={}){Object.assign(o,{few,jobs:new Map(),has:new Set(),w:new Worker('worker.js',{name})});o.w.postMessage(few?{limit:120e6,frames:25e6}:{limit:MB[name]||250e6});
+  const fail=msg=>{o.w.terminate();const l=[...o.jobs.values()];start(name,few,o);l.forEach(f=>f({ok:false,kind:'error',msg}));};
   o.w.onmessage=e=>{const d=e.data,f=o.jobs.get(d.id);o.jobs.delete(d.id);f&&f(d);};
   o.w.onerror=e=>{e.preventDefault();fail('The picture engine stopped: '+e.message);};return o;}
- const lanes=Object.fromEntries(Object.keys(MB).map(k=>[k,start(k)]));
+ const lanes=Object.fromEntries(['quick','front','back'].map(k=>[k,start(k)]));
+ const lane$=(k,few)=>lanes[k]||(lanes[k]=start(k,few));
  /* the second pictures of all parts, also of those inside devices */
  const seconds=l=>l.flatMap(k=>[k.p.b,...(k.dev?seconds(k.dev.nodes):[])]).filter(b=>b&&b!=='next');
  /* 'next' stands for the next picture of the folder. It is looked up just before the work begins, and pictures that can't be read are passed over */
@@ -18,15 +20,15 @@ const Render=(function(){
  const ask=(o,id,msg)=>o.closed?Promise.resolve({ok:false,stopped:true}):new Promise(f=>{o.jobs.set(id,f);o.w.postMessage(msg);});
  /* size: 'exact' or a number for a preview. look: {nodes, source, damage} asks for more than the finished picture, same leaves the picture itself out because the window has it */
  /* how: 'png' for a file, 'rgb' for a frame of a film, 'play' while it plays. Other lanes than these four only exist while something is exported */
- function run(lane,s,size,look,how){const o=lanes[lane]||(lanes[lane]=start(lane)),id=++n,p=(o.chain=(o.chain||Promise.resolve()).then(()=>hand(o,s),()=>hand(o,s))).then(s=>ask(o,id,{job:{id,s,size,look,how:how==='play'?null:how,play:how==='play'}}));p.id=id;return p;}
- async function open(file){const id=++n,r=await ask(lanes.files,id,{open:{id,file}});if(!r.ok)throw Error('“'+file.name+'” could not be read as a picture.');return {W0:r.W0,H0:r.H0,base:r.base,file};}
+ function run(lane,s,size,look,how){const o=lane$(lane),id=++n,p=(o.chain=(o.chain||Promise.resolve()).then(()=>hand(o,s),()=>hand(o,s))).then(s=>ask(o,id,{job:{id,s,size,look,how:how==='play'?null:how,play:how==='play'}}));p.id=id;return p;}
+ async function open(file){const id=++n,r=await ask(lane$('files'),id,{open:{id,file}});if(!r.ok)throw Error('“'+file.name+'” could not be read as a picture.');return {W0:r.W0,H0:r.H0,base:r.base,file};}
  /* a clip: the Mac looks into it and hands over its first frame */
  async function clip(e){const no=()=>Error('“'+e.name+'” could not be read as a film clip.'),src=await e.link(),i=src&&await Mac.send({do:'film',id:src});if(!i)throw no();
   const k=Math.min(1,1600/Math.max(i.w,i.h)),w=Math.round(i.w*k),h=Math.round(i.h*k),r=await fetch(`/frame/window/${src}/${w}/${h}/0`);if(!r.ok)throw no();
   const a=new Uint8Array(await r.arrayBuffer()),base=Scene.mk(w,h),x=base.getContext('2d'),im=x.createImageData(w,h);for(let p=0,q=0;p<a.length;p+=3,q+=4){im.data[q]=a[p];im.data[q+1]=a[p+1];im.data[q+2]=a[p+2];im.data[q+3]=255;}x.putImageData(im,0,0);
   return {kind:'clip',W0:i.w,H0:i.h,fps:i.fps,step:i.step,frames:i.frames,src,base,cuts:e.cuts};}
  const close=lane=>{const o=lanes[lane];if(!o)return;delete lanes[lane];o.closed=true;o.w.terminate();[...o.jobs.values()].forEach(f=>f({ok:false,stopped:true}));};
- return {run,open,clip,close,seconds,next,stop:(lane,id)=>lanes[lane].w.postMessage({stop:id})};
+ return {run,lane:lane$,open,clip,close,seconds,next,stop:(lane,id)=>lanes[lane].w.postMessage({stop:id})};
 })();
 /* The pictures of the opened folder. A folder can hold hundreds, so only the ones in use are kept in memory:
    an entry is {id, name, get}, and becomes a full picture when it is needed */

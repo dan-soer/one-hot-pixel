@@ -18,7 +18,7 @@ const slider=(n,k,kind,cls='')=>{const v=(n.p.d||{})[k[0]]??k[4];return `data-h=
 /* a round dial. A cable on its socket takes over the hand: 'over' */
 function dialSVG(n,k,over){const [x,y,s,cap]=dialAt(n.type,k[0],n),v=n.p.d[k[0]]??k[4];
  return `<g ${slider(n,k,'knob',over?'over':idleDial(n,k[0])?'idle':'')} transform="translate(${x} ${y}) scale(${s})"><rect class="pad0" x="-46" y="-42" width="92" height="${cap?90:116}"/><path class="a-rng" d="M-23.300 23.300A33 33 0 1 1 23.300 23.300M-23.300 23.300l-4.200 4.200M23.300 23.300l4.200 4.200${dialTick(k,k[4],33,38)}"/>${k[2]<0?`<path class="a-zero" d="${dialTick(k,0,30,42)}"/>`:''}<circle class="a-face" r="26"/><path class="ptr" d="${dialPt(k,v)}"/>${cap?'':T(0,49,k[1],'mid')}${T(0,cap?44:68,dialCap(k,v),'mid val')}</g>`;}
-const dialsSVG=n=>dialsOf(n.type,n).map(k=>dialAt(n.type,k[0],n)&&!(n.type==='video'&&k[0]==='residual'&&curMedia().frames<2)?dialSVG(n,k):'').join('');
+const dialsSVG=n=>dialsOf(n.type,n).map(k=>dialAt(n.type,k[0],n)?dialSVG(n,k):'').join('');
 /* a row of keys: one is down */
 function keysSVG(n){const l=keysOf(n.type,n),c=l.length,w=keyW(c);return l.map(([v,on,name],i)=>keySVG('opt',v,optName(name),300+(i-c/2)*w+3,keyY(n.type),w-6,28,on,1)).join('');}
 const keySVG=(h,v,label,x,y,w,ht,on,toggle)=>`<g data-h="${h}" data-v="${esc(v)}" class="opt hot${on?' on':''}" tabindex="0" role="button"${toggle?` aria-pressed="${!!on}"`:''} aria-label="${esc(label)}">${R(x,y,w,ht,'a-face',3)}${T(x+w/2,y+ht/2+4.5,label,'mid')}</g>`;
@@ -44,7 +44,7 @@ function sensorSVG(n){
  return s;}
 /* where each feature sits on its part */
 const ZR={clock:[[48,32,240,90],[312,32,240,90],[48,136,240,90],[312,136,240,90]],adc:[[72,14,146,162],[227,14,146,162],[382,14,146,162],[72,188,146,162],[227,188,146,162],[382,188,146,162]],
- buffer:[[62,50,254,264],[340,50,206,126],[340,188,206,126]],controller:[[112,16,120,160],[240,16,120,160],[368,16,120,160],[112,188,184,160],[304,188,184,160]],processor:[[24,24,80,158],[112,24,80,158],[200,24,80,158]]};
+ controller:[[112,16,120,160],[240,16,120,160],[368,16,120,160],[112,188,184,160],[304,188,184,160]],processor:[[24,24,80,158],[112,24,80,158],[200,24,80,158]]};
 /* the controller lost two fields. A camera from before that has them damaged still shows all five */
 const CTRL=[null,[112,16,184,160],[304,16,184,160],null,[112,188,376,160]],NEWF={clock:[[48,36,240,180],[312,36,240,180],null,null],adc:[null,null,null,[72,196,222,152],[306,196,222,152],null],processor:[null,null,[36,24,254,164]]},
  fieldsOf=(t,n)=>t==='controller'&&!(n&&n.p.z&&(n.p.z.ecc||n.p.z.bad))?CTRL:NEWF[t]&&!oldFace(t,n)?NEWF[t]:ZR[t];
@@ -69,8 +69,6 @@ function feature(k,x,y,w,h,q){const cx=x+w/2,cy=y+h/2-8,L=d=>`<path class="a-lin
   black:()=>R(cx-q*1.3,cy-q,q*2.6,q*2,'a-face')+hatch(cx-q*1.3,cy+q*.3,q*2.6,q*.7,7)+L(`M${cx-q*1.3} ${cy+q*.3}h${q*2.6}`)+`<path class="a-dash" d="M${cx-q*1.3} ${cy-q*.4}h${q*2.6}"/>`,
   codes:()=>{let d=`M${cx-q*1.4} ${cy+q}`;for(let i=0;i<6;i++)d+=`h${q*.46}v${-q*.36}`;return hatch(cx-q*1.4,cy+q*1.02,q*2.8,q*.28,7)+`<path class="a-sigc" d="${d}"/><path class="a-sig" d="${d}"/>`;},
   hold:()=>C(cx,cy,q)+`<path class="a-inkfill" d="M${cx-q*.6} ${cy-q*.8}A${q} ${q} 0 0 0 ${cx-q*.6} ${cy+q*.8}Z"/>`+L(`M${cx-q*.05} ${cy-q*.5}v${q}M${cx+q*.2} ${cy-q*.5}v${q}M${cx+q*.2} ${cy}h${q*.5}`),
-  residual:()=>{let c='';const nx=8,ny=7,W0=w-28,H0=h-68;for(let i=0;i<nx*ny;i++)c+=R(x+14+(i%nx)*W0/nx+2,y+26+Math.floor(i/nx)*H0/ny+2,W0/nx-4,H0/ny-4,i%9===2||i%13===5?'a-y':'a-metal');return c;},
-  overflow:()=>C(cx,cy,q*.95)+Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return L(`M${cx+Math.cos(a)*q*.75} ${cy+Math.sin(a)*q*.75}L${cx+Math.cos(a)*q*.95} ${cy+Math.sin(a)*q*.95}`);}).join('')+L(`M${cx+q*.5} ${cy-q*.1}a${q*.5} ${q*.5} 0 1 0 -${q*.2} ${q*.5}m-1-${q*.25}l1 ${q*.25}l-${q*.28} ${q*.06}`),
   demosaic:()=>R(cx-q,cy-q,q*2,q*2,'a-face')+[0,1,2,3].map(i=>R(cx-q+(i%2)*q,cy-q+Math.floor(i/2)*q,q/2,q/2,'a-y')+hatch(cx-q/2+(i%2)*q,cy-q/2+Math.floor(i/2)*q,q/2,q/2,5)).join('')+G(cx-q,cy-q,q*2,q*2,4,4),
   tone:()=>R(cx-q,cy-q,q*2,q*2,'a-face')+G(cx-q,cy-q,q*2,q*2,4,4)+`<path class="a-sigc" d="M${cx-q} ${cy+q}C${cx} ${cy+q} ${cx} ${cy-q} ${cx+q} ${cy-q}"/><path class="a-sig" d="M${cx-q} ${cy+q}C${cx} ${cy+q} ${cx} ${cy-q} ${cx+q} ${cy-q}"/>`,
   chroma:()=>C(cx-q*.4,cy+q*.3,q*.62)+C(cx+q*.4,cy+q*.3,q*.62)+`<circle class="a-line" cx="${cx}" cy="${cy-q*.35}" r="${q*.62}"/><circle class="a-line" cx="${cx-q*.4}" cy="${cy+q*.3}" r="${q*.62}"/>`,
@@ -122,13 +120,13 @@ const orderSVG=n=>{const on=n.p.order==='planar';return `<g data-h="order" class
 function rackSVG(n){const D=def(n),K=dialsOf(n.type,n),t=waveOf(n.id),J=SOCKDIAL[n.type],own={};for(const p in J)if(Sig.into(S,n.id,p)&&n.type==='modulator'&&p!=='depth')own[J[p]]=1;
  let s=R(10,12,580,340,'a-body',8)+screw(30,32,6)+screw(570,32,6)+screw(30,332,6)+screw(570,332,6)+R(100,38,290,170,'a-screen')+`<path class="a-dash" d="M100 123h290"/><path class="wv rk" data-wv="${n.id}" data-near="1" d="${Sig.trace(t,100,38,290,170,145)}"/>`;
  const w=D.opts&&(n.p[D.opts[0]]||D.opts[1][0]);
- s+=n.type==='amp'?'<path class="a-line" d="M390 123H590"/><path class="a-y" d="M445 77L535 123L445 169Z"/><path class="a-line" d="M60 123h40"/>'+(Sig.into(S,n.id,'in')?'':T(245,112,'Nothing plugged in','mid')):`<circle class="a-y" cx="490" cy="92" r="46"/><g class="ink">${n.type==='osc'?Art.glyph(w,490,92,28):Art.modSign(w,490,92,25)}</g>`;
- if(D.opts)s+=D.opts[1].map((o,i)=>`<g data-h="opt" data-v="${o}" class="opt hot${o===w?' on':''}" tabindex="0" role="button" aria-pressed="${o===w}" aria-label="${optName(o)}">${R(405+i*35,164,33,34,'a-face',2)}${n.type==='osc'?Art.glyph(o,421.5+i*35,181,10):Art.modSign(o,421.5+i*35,181,8)}</g>`).join('');
+ s+=n.type==='amp'?'<path class="a-line" d="M390 123H590"/><path class="a-y" d="M445 77L535 123L445 169Z"/><path class="a-line" d="M60 123h40"/>'+(Sig.into(S,n.id,'in')?'':T(245,112,'Nothing plugged in','mid')):`<circle class="a-y" cx="490" cy="92" r="46"/><g class="ink">${Art.modSign(w,490,92,25)}</g>`;
+ if(D.opts)s+=D.opts[1].map((o,i)=>`<g data-h="opt" data-v="${o}" class="opt hot${o===w?' on':''}" tabindex="0" role="button" aria-pressed="${o===w}" aria-label="${optName(o)}">${R(405+i*35,164,33,34,'a-face',2)}${Art.modSign(o,421.5+i*35,181,8)}</g>`).join('');
  for(const p in J){const x=rackX(J[p],K.length);s+=`<path class="a-line" d="M${x-40} 267h12"/>`;}
  return s+K.map((k,i)=>dialSVG(n,k,own[i])).join('');}
 /* the damage, reduced to what is still legible from across the bench */
 const midOf=(p,b)=>{const f=feedOf(p)[b];return f===b?[300,lineY(7-b)]:[265,(lineY(7-b)+lineY(7-f))/2];};
-function farDamage(n){const p=n.p,X=u=>AR.x+clamp(u,0,1)*AR.w,Y=v=>AR.y+clamp(v,0,1)*AR.h,seed=p.seed|0;let s='';const D=d=>`<path class="a-dmh" d="${d}"/><path class="a-dm" d="${d}"/>`,xx=(x,y,r=16)=>D(`M${x-r} ${y-r}l${2*r} ${2*r}M${x+r} ${y-r}l${-2*r} ${2*r}`);
+function farDamage(n){const p=n.p,X=u=>AR.x+clamp(u,0,1)*AR.w,Y=v=>AR.y+clamp(v,0,1)*AR.h,seed=p.seed|0;let s='';const D=d=>`<path class="a-dmh" d="${d}"/><path class="a-dm" d="${d}"/>`;
  if(n.type==='sensor'){(p.marks||[]).forEach(m=>s+=Dmg.sensorMark(m,seed,X,Y,1));const l=p.live||{};const lift=(x,y,w,h)=>`<path class="d-pin" d="M${x} ${y}h${w}v${h}h${-w}Z"/>`;if(l.clock)s+=lift(74,84,14,200);if(l.readout)s+=lift(96,293,300,14);if(l.residue)s+=lift(96,62,300,13);return s;}
  const Z=def(n).zones;if(Z&&ZR[n.type])Z.forEach((z,i)=>{const v=hitsOf(n.type,z[0],zv(n,z));if(!v||!fieldsOf(n.type,n)[i])return;const [x,y,w,h,q]=picBox(n.type,i,n);if(z[3])s+=Dmg.pin(x+w/2,y+h/2-8,q*.8+4,v,1);else s+=Dmg.cracks(fieldsOf(n.type,n)[i],v,crackOf(n),i,1);});
  if(p.lines){p.lines.cut.forEach(b=>{const [x,y]=midOf(p,b);s+=`<path class="d-gap" d="M${x-36} ${y-8}h72v16h-72Z"/><path class="d-redl" d="M${x-36} ${y}l25-12M${x-36} ${y}l27 7M${x+36} ${y}l-25-8M${x+36} ${y}l-23 12"/>`;});p.lines.short.forEach(([a,b],i)=>s+=Dmg.bodge(150+i*34,lineY(7-a),lineY(7-b),[],i*31+7,1));}(p.loose||[]).forEach(b=>{const y=lineY(7-b),y1=lineY(7-feedOf(p)[b]);s+=Dmg.loose(y===y1?`M70 ${y}H530`:`M70 ${y1}H170L360 ${y}H530`);});

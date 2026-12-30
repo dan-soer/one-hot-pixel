@@ -20,6 +20,8 @@ function damage(A,B,c){if(A.width!==B.width||A.height!==B.height)A=Bytes.resize(
 function image(p){const n=p.width*p.height,a=p.bytes,d=new Uint8ClampedArray(n*4),q=new Uint32Array(d.buffer);for(let i=0,k=0;i<n;i++,k+=3)q[i]=a[k]|a[k+1]<<8|a[k+2]<<16|0xff000000;return new ImageData(d,p.width,p.height);}
 /* the damage alone, in the full size: the same cells as in the Damage view, with every pixel of the picture in them. The rest is see-through */
 function cut(A,B,c,T){const m=damage(A,B,c),w=B.width,h=B.height,b=B.bytes,o=new Uint8ClampedArray(w*h*4);let any=0;for(let y=0,k=0;y<h;y++){const r=Math.min(m.height-1,y/c|0)*m.width;for(let x=0;x<w;x++,k++)if(m.d[r+Math.min(m.width-1,x/c|0)]>T){any++;o[k*4]=b[k*3];o[k*4+1]=b[k*3+1];o[k*4+2]=b[k*3+2];o[k*4+3]=255;}}return {any,px:new ImageData(o,w,h)};}
+/* what goes into a part (0) or leaves it (1) as pixels. The run has often read that file already */
+const readable=(s,i)=>Engine.pixels({key:s.keys[i],pkt:i?s.after:s.before});
 async function work(j){
  if(stopped.delete(j.id)){postMessage({id:j.id,stopped:true});return;}
  try{const L=j.look||{},st=L.nodes?{}:null,c=ctx(j,st),r=await Engine.run(j.s,c),o={id:j.id,ok:r.ok,kind:r.kind,msg:r.msg,node:r.node,cell:c.cell},give=new Set();
@@ -28,19 +30,18 @@ async function work(j){
   const seen=r.ok?r.rgb:r.last;
   if(j.how==='rgb'){if(seen){o.raw=seen.bytes.slice();o.w=seen.width;o.h=seen.height;}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   if(j.how==='cut'||j.how==='cutrgb'){const s=st[L.damage];let A=null,B=null;
-   /* the opened part decides. If nobody can read what leaves it, the last readable state is shown, as without an opened part */if(s)try{B=Engine.toRGB(s.after);A=Engine.toRGB(s.before);o.ok=true;}catch(e){A=B=null;o.ok=false;}
+   /* the opened part decides. If nobody can read what leaves it, the last readable state is shown, as without an opened part */if(s)try{B=readable(s,1);A=readable(s,0);o.ok=true;}catch(e){A=B=null;o.ok=false;}
    if(!A)B=seen;if(B){const q=cut(A||(await c.source(null,o.held??c.frame)).pkt,B,c.cell,L.above);o.any=q.any;o.w=B.width;o.h=B.height;if(j.how==='cutrgb')o.raw=q.px.data;else{const v=new OffscreenCanvas(o.w,o.h);v.getContext('2d').putImageData(q.px,0,0);o.blob=await v.convertToBlob({type:'image/png'});}}postMessage(o,o.raw?[o.raw.buffer]:[]);stopped.delete(j.id);return;}
   if(seen&&j.how==='png'){const v=new OffscreenCanvas(seen.width,seen.height);v.getContext('2d').putImageData(image(seen),0,0);o.blob=await v.convertToBlob({type:'image/png'});postMessage(o);return;}
   /* the window gets copies that change hands, so nothing is copied over there */
   const sent=new Map(),lend=p=>{if(!p)return p;let q=sent.get(p.bytes);if(!q){q=p.bytes.slice();sent.set(p.bytes,q);give.add(q.buffer);}return {...p,bytes:q};};
   if(seen&&!L.same){o.image=await createImageBitmap(image(seen));give.add(o.image);if(j.look)o.rgb=lend(seen);}
-  if(j.look&&!L.same&&r.out&&r.out!==r.rgb)o.out=lend(r.out);
-  if(st){o.stages={};for(const id of L.nodes)if(st[id])o.stages[id]={before:lend(st[id].before),after:lend(st[id].after)};}
+  if(st){o.stages={};/* a sensor that is not open only needs its print, for the moment it opens */const tiny=L.small||[];for(const id of L.nodes)if(st[id]){const {before,after}=st[id];o.stages[id]=tiny.includes(id)?{after:lend(Bytes.thin(after,Math.max(1,Math.floor(after.width/900))))}:{before:lend(before),after:lend(after)};}}
   if(L.source)o.source=lend((await c.source()).pkt);
-  if(L.damage!=null&&(r.ok||st[L.damage])){const s=st[L.damage];o.of=L.damage;try{o.damage=damage(s?Engine.toRGB(s.before):(await c.source()).pkt,s?Engine.toRGB(s.after):r.rgb,c.cell);give.add(o.damage.bytes.buffer).add(o.damage.d.buffer);}catch(e){}}
+  if(L.damage!=null&&(r.ok||st[L.damage])){const s=st[L.damage];o.of=L.damage;try{o.damage=damage(s?readable(s,0):(await c.source()).pkt,s?readable(s,1):r.rgb,c.cell);give.add(o.damage.bytes.buffer).add(o.damage.d.buffer);}catch(e){}}
   postMessage(o,[...give]);
  }catch(e){postMessage(e.stopped?{id:j.id,stopped:true}:{id:j.id,ok:false,kind:'error',msg:String(e&&e.message||e)});}
  stopped.delete(j.id);}
 async function open(q){try{const r=await Scene.peek(q.file),b=r.base.transferToImageBitmap();postMessage({id:q.id,ok:true,W0:r.W0,H0:r.H0,base:b},[b]);}catch(e){postMessage({id:q.id,ok:false});}}
 /* everything in turn, so a picture is never dropped while a job before it still needs it */
-onmessage=e=>{const d=e.data;if(d.stop)stopped.add(d.stop);else if(d.limit)Engine.limit.bytes=d.limit;else queue=queue.then(()=>{if(d.job)return work(d.job);if(d.open)return open(d.open);if(d.media)media.set(d.media.id,Scene.item(d.media));if(d.forget){const m=media.get(d.forget);media.delete(d.forget);if(m&&m.base)m.base.close();}});};
+onmessage=e=>{const d=e.data;if(d.stop)stopped.add(d.stop);else if(d.limit){Engine.limit.bytes=d.limit;if(d.frames)Scene.room.bytes=d.frames;}else queue=queue.then(()=>{if(d.job)return work(d.job);if(d.open)return open(d.open);if(d.media)media.set(d.media.id,Scene.item(d.media));if(d.forget){const m=media.get(d.forget);media.delete(d.forget);if(m&&m.base)m.base.close();}});};

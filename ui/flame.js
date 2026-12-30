@@ -38,6 +38,6 @@ const Flame=(()=>{
  const rest=()=>{timer=setTimeout(step,10000+Math.random()*30000);};
  const step=()=>{if(!k&&(calm.matches||document.hidden))return rest();k=calm.matches?0:(k+1)%SEQ.length;show();if(k)timer=setTimeout(step,MS);else rest();};
  const click=()=>{clearTimeout(timer);frozen=!frozen;if(!frozen)timer=setTimeout(step,MS);else if(k<FIRST||k>LAST){k=FIRST+Math.floor(Math.random()*(LAST-FIRST+1));show();}say();};
- return {start(e){b=e;b.innerHTML='<svg viewBox="119.494 -3.2 28 28" aria-hidden="true"><path fill-rule="evenodd"/></svg>';p=b.querySelector('path');b.onclick=click;show();say();rest();},
+ return {/* the logo at rest, for a window */still:`<svg viewBox="122.4 -.3 18 24.6" aria-hidden="true"><path fill-rule="evenodd" d="${OUT[0]}Z${PIX[0]}Z"/></svg>`,start(e){b=e;b.innerHTML='<svg viewBox="119.494 -3.2 28 28" aria-hidden="true"><path fill-rule="evenodd"/></svg>';p=b.querySelector('path');b.onclick=click;show();say();rest();},
   get frozen(){return frozen;},get frame(){return k;},flare(){clearTimeout(timer);k=0;step();}};
 })();

@@ -6,7 +6,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Added
 
-- A short introduction of four pages. It opens the first time the app starts, later with `Help > Introduction`, the ? key or the ? button
+- A short introduction of five pages, the last one with all shortcuts. It opens the first time the app starts, later with the ? button
 - `Delete` for a variant, with a right click. Undo brings it back
 - `Save Changes` for a device you opened up and changed. The old one goes to the Trash
 - The original stands beside the variants, so Compare can always go back to it
@@ -16,10 +16,14 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 - A second oscillator can be plugged into an oscillator, with five ways to combine the two
 - Eight pads on the Sampler, each marks an eighth of the picture
 - Every control inside a part has a short tip
+- The screens of Sampler, Filter, Delay, Distortion and Bitcrusher show the picture that comes in, in red, green and blue
+- Heat on the sensor leaves burnt wells, on the sensor and in the picture. Heat in older projects stays as it was
+- A new app icon: a white flame on black
 - A part from a drawer shows which cable it goes into: that one lights up
 
 ### Changed
 
+- The app is a third smaller, and large pictures and clip exports take less memory. It looks and works the same
 - New drawings for the devices. In the save window one click brings a new one, a right click or Delete goes back. Devices you already have get a new look, always the same one, and work as before
 - Parts that work with a second picture take the next one of the folder
 - 16 parts instead of 24, all newly drawn. The Data bus also does the work of the Mainboard: pull the middle of a line, and its bit arrives later. The Delay has a Wobble dial that does what the Flanger did, and the Flash memory has the address pins of the Controller
@@ -32,7 +36,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 - A loose wire hangs, so it no longer looks repaired
 - Dials that do nothing right now are grey and stay put
 - The numbers in Scopes can be scrolled, from the first to the last
-- The logo and the name stand on the plate between the keys below the picture
+- The logo stands between Scopes and Variants, below the picture. In a small window its plate is narrower
 - Thinner lines on the devices, and no patches behind the names on the bench
 - While a part is open, signal cables that run across it are faint and take no clicks
 - Names on the bench stand above the cables
@@ -46,6 +50,10 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 - One click makes the picture large. F still shows it on the whole screen, always as it is at the moment
 - Export… opens a short menu and saves what you see, in Damage only the damage
 - The numbers are the third screen of Scopes, and show the middle of what is in the frame
+- Only two menus, One Hot Pixel and File. Appearance is in the first one, Repair All with a right click on the bare bench, the manual in the About window
+- Fewer keys: no single letters and numbers but F, no arrow keys on dials, no ⌘N and ⌥⌘S
+- The About window has the logo and the coffee link
+- No title bar: the three buttons stand on the workbench
 - One line below a clip: play, time line, time and Export…
 - The test clip stands behind the five test pictures, and your own pictures replace them all. A folder that can't be read changes nothing
 - No numbers in the names of variants
@@ -79,6 +87,8 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Fixed
 
+- Going from Compare to Damage quickly no longer shows the wrong picture
+- The print on the sensor is no longer cut off after a picture of another shape
 - ⌘Z right after turning a dial takes back only that turn
 - A double click on a part no longer damages what is inside it
 - The click that closes a menu does nothing else

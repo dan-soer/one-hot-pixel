@@ -10,10 +10,15 @@ const Engine=(function(){
  const RANK={in:-1,sensor:0,clock:0,adc:1,bus:1,board:1,buffer:1,processor:2,video:2,flash:3,controller:3,fat:3,out:9},TYPE=['pixels','samples','image','file'];
  class Bad extends Error{constructor(kind,msg,node){super(msg);this.kind=kind;this.node=node;}}
  function digest(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}return (a>>>0).toString(36)+(b>>>0).toString(36)+s.length;}
- /* what has been worked out, the oldest is forgotten first. Counted in bytes, because one picture can weigh 1 or 70 MB */
- const memo=new Map(),limit={bytes:5e8};
- function keep(key,pkt){memo.set(key,pkt);const seen=new Set();let sum=0;for(const [k,p] of [...memo].reverse()){if(!seen.has(p.bytes)){seen.add(p.bytes);sum+=p.bytes.length;}if(sum>limit.bytes&&p!==pkt)memo.delete(k);}for(const k of memo.keys()){if(memo.size<=300)break;if(k!==key)memo.delete(k);}}
- const recall=k=>{const p=memo.get(k);if(p){memo.delete(k);memo.set(k,p);}return p;};
+ /* what has been worked out. Counted in bytes, because one picture can weigh 1 or 70 MB. When it gets too much, the results of
+    earlier runs go first, the oldest before the others. If one run alone is too large, its beginning stays, because the next run
+    starts there again, and with it what more than one part is waiting for; in a clip the next frame needs the newest instead */
+ const memo=new Map(),limit={bytes:5e8};let turn=0,still=true;
+ function keep(key,pkt,shared){memo.set(key,{pkt,turn,shared});const uses=new Map();let sum=0;for(const {pkt:{bytes:b}} of memo.values()){const n=uses.get(b)||0;if(!n)sum+=b.length;uses.set(b,n+1);}
+  const full=()=>sum>limit.bytes||memo.size>300;if(!full())return;
+  const now=[],old=[],both=[];for(const [k,m] of memo)if(k!==key)(m.turn!==turn?old:still&&m.shared?both:now).push(k);if(still)now.reverse();
+  for(const k of [...old,...now,...both]){if(!full())break;const b=memo.get(k).pkt.bytes,n=uses.get(b)-1;uses.set(b,n);if(!n)sum-=b.length;memo.delete(k);}}
+ const recall=k=>{const m=memo.get(k);if(!m)return;m.turn=turn;memo.delete(k);memo.set(k,m);return m.pkt;};
 
  const encode=(p,cell=1)=>{const q=Bytes.tiles(p,cell);return {kind:'file',bytes:Jpeg.encode(q),w0:p.width,h0:p.height,tile:q.tile};};
  function toRGB(p,node){if(p.kind==='file')try{const q=Jpeg.decode(p.bytes,Math.max(4e6,4*(p.w0||0)*(p.h0||0)));return p.tile>1?Bytes.untile(q,p.tile,p.w0,p.h0):q;}catch(e){throw new Bad('decode','The file can no longer be read as a picture.',node);}
@@ -36,7 +41,7 @@ const Engine=(function(){
   const n=g.nodes.find(x=>x.id===id);if(n.type==='in')return ctx.source(n,ctx.frame||0);
   if(seen.includes(id)){if(depth>=2)return ctx.source(g.nodes.find(x=>x.type==='in'),ctx.frame||0);seen=[];depth++;}
   seen=[...seen,id];
-  const t=known(ctx,g),f0=ctx.frame||0,at=id+'/'+f0+'/'+depth+'/'+(loops(t,id)?seen.join():''),was=t.done.get(at);if(was&&(!ctx.stages||ctx.stages[id])){const pkt=recall(was);if(pkt)return {key:was,pkt};}
+  const t=known(ctx,g),f0=ctx.frame||0,at=id+'/'+f0+'/'+depth+'/'+(loops(t,id)?seen.join():''),was=t.done.get(at);if(was&&(!ctx.stages||ctx.stages[id])){const pkt=recall(was);if(pkt)return {key:was,pkt};/* it was needed after all: from here on this run forgets the oldest first */still=false;}
   /* no camera comes near this. A file made to block the app does */
   const c=(t.count.get(f0)||0)+1;if(c>2000+4*g.nodes.length)throw new Bad('tangle','The cables run in too many loops.',id);t.count.set(f0,c);
   const A=await feed(g,n,0,ctx,seen,depth);if(n.type==='out')return A;
@@ -44,8 +49,8 @@ const Engine=(function(){
   if(m){const w=A.pkt.width||ctx.width,h=A.pkt.height||ctx.height;const f=(ctx.frame||0)%(m.frames||1);B={key:'b'+n.p.b+w+'x'+h+(f?'f'+f:''),pkt:await m.at(w,h,f)};}else if(side&&!side.cut&&!n.p.b)B=await feed(g,n,1,ctx,seen,depth);
   const sg=Sig.key(g,n.id),dev=n.type==='device',roll=(n.type==='video'||n.type==='sensor'&&n.p.fps||dev)&&ctx.frames>1,live=dev||F.any(n.p.live)||[...(n.p.wires?n.p.wires.cut:[])].includes(2)||(n.p.loose||[]).length>0;
   const key=digest(A.key+'/'+(B?B.key:'')+n.type+JSON.stringify(n.p)+sg+(dev?JSON.stringify(n.dev):'')+(live?'e'+ctx.exp:'')+(sg||dev||live||roll?'f'+(ctx.frame||0):'')+(roll?ctx.film+'/'+ctx.frames+'/'+ctx.keys+'/'+(ctx.short||0):'')+'c'+(ctx.cell||1)+'u'+(ctx.unit||1));
-  let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt);}
-  if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt};t.done.set(at,key);
+  let pkt=recall(key);if(!pkt){if(ctx.pause)await ctx.pause();pkt=await apply(g,n,A,B,ctx,seen,depth);keep(key,pkt,g.edges.filter(e=>e.from===id).length>1);}
+  if(ctx.stages)ctx.stages[id]={before:A.pkt,after:pkt,keys:[A.key,key]};t.done.set(at,key);
   return {key,pkt};
  }
  async function feed(g,n,port,ctx,seen,depth){
@@ -62,7 +67,7 @@ const Engine=(function(){
   const q=n.p,t=n.type,seed=q.seed|0,z=q.z||{},lv=q.live||{},d=q.d||{},cell=ctx.cell||1,tile=cell,unit=ctx.unit||1,wires=Sig.attach(g,n,ctx.frame||0,ctx.fps||12);
   /* a seed that is new with every exposure */
   const now=Math.floor(H(((ctx.exp||0)*7919+(ctx.frame||0)*104729+seed)|0)*2e9);
-  const rgb=()=>pixels(A,n.id),file=()=>A.pkt.kind==='file'?A.pkt:encode(rgb(),tile),each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
+  const rgb=()=>pixels(A,n.id),file=(Q=A)=>{if(Q.pkt.kind==='file')return Q.pkt;const k=Q.key+'jpg'+tile;let f=recall(k);if(!f)keep(k,f=encode(toRGB(Q.pkt,n.id),tile));return f;},each=(p,f)=>passes(p,cell,f),keepT={},keepL={};
   switch(t){
    case 'sensor':{let p=rgb();
     /* fewer pictures a second: each one stays until the next is taken */
@@ -82,10 +87,10 @@ const Engine=(function(){
    case 'processor':{const own=(q.quant||[]).some(v=>v!=null);return each(rgb(),x=>{const p=F.processor(x,{faults:z,matrix:q.matrix,seed,wires,keep:keepT});return own?Jpeg.decode(Jpeg.encode(p,88,q.quant)):p;});}
    case 'flash':{const m=q.marks||[];if(!m.length&&!lv.power&&!z.address)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.flash(f,{faults:m.map(x=>({kind:x.k,x:x.x,seed:x.seed})),seed},by);if(z.address)f=F.controller(f,{faults:{address:z.address},seed},by);if(lv.power)f=F.power(f,{power:lv.power,seed:now},by);return f;}
    case 'controller':{if(!F.any(z)&&!lv.write)return A.pkt;let f=file();const by=(f.tile||1)**2;f=F.controller(f,{faults:z,seed},by);if(lv.write)f=F.controller(f,{faults:{ecc:Math.min(5,lv.write),bad:Math.max(0,lv.write-5)},seed:now},by);return f;}
-   case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&(B.pkt.kind==='file'?B.pkt:encode(toRGB(B.pkt,n.id),tile)));}
+   case 'fat':{const L=q.links||[],size=d.size??100;if(!L.length&&size===100)return A.pkt;return F.fat(file(),{faults:[...L.map(l=>({kind:l.k,x:l.x,to:l.to})),...(size===100?[]:[{kind:'size',factor:size/100}])]},B&&file(B));}
    case 'video':return ctx.frames>1?film(g,n,A,ctx,seen,depth):video(n,A,B,cell,wires);
    case 'device':{const isI=k=>Sig.isI(k),own=new Set(g.nodes.filter(isI).map(k=>k.id)),inner={nodes:[...n.dev.nodes,...g.nodes.filter(isI)],edges:n.dev.edges,patch:[...(n.dev.patch||[]),...(g.patch||[]).flatMap(c=>{if(own.has(c.to))return [c];if(c.to!==n.id)return [];const i=c.port.indexOf('.');return i<0?[]:[{...c,to:c.port.slice(0,i),port:c.port.slice(i+1)}];})]};return (await visit(inner,inner.nodes.find(x=>x.type==='out').id,{...ctx,stages:null,film:ctx.film+n.id+'/'+(ctx.frames>1?digest(above(g,n.id)):''),source:async(_,k)=>k===(ctx.frame||0)?A:feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth)},[],0)).pkt;}
-   case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,d,same(b)));}
+   case 'mixer':{if(!B)return A.pkt;const p=rgb(),b=resize(toRGB(B.pkt,n.id),p.width,p.height);return each(p,(x,same)=>F.mixer(x,{...d,keep:keepT},same(b)));}
    case 'feedback':return each(rgb(),x=>F.feedback(x,d));
    case 'hex':return each(A.pkt,x=>F.hex(x,q));
    case 'format':return each(A.pkt,x=>F.format(x,d));
@@ -96,10 +101,10 @@ const Engine=(function(){
  // ---------- movement between two stills, for the video chip
  function luma(p){const n=p.width*p.height,o=new Uint8Array(n),a=p.bytes;for(let i=0;i<n;i++)o[i]=(a[3*i]*77+a[3*i+1]*150+a[3*i+2]*29)>>8;return o;}
  function motion(a,b,range){const w=a.width,h=a.height,B=Math.max(6,Math.round(w/30)),A=luma(a),C=luma(b),nx=Math.ceil(w/B),ny=Math.ceil(h/B),mv=new Int16Array(nx*ny*2),st=Math.max(1,Math.round(B/6));
-  for(let by=0;by<ny;by++)for(let bx=0;bx<nx;bx++){let best=1e9,mx=0,my=0;const cost=(dx,dy)=>{let e=(Math.abs(dx)+Math.abs(dy))*2;for(let y=by*B;y<Math.min(h,(by+1)*B);y+=st)for(let x=bx*B;x<Math.min(w,(bx+1)*B);x+=st){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h){e+=60;continue;}e+=Math.abs(C[y*w+x]-A[Y*w+X]);}if(e<best){best=e;mx=dx;my=dy;}};
+  for(let by=0;by<ny;by++)for(let bx=0;bx<nx;bx++){let best=1e9,mx=0,my=0;const cost=(dx,dy)=>{let e=(Math.abs(dx)+Math.abs(dy))*2;for(let y=by*B;y<Math.min(h,(by+1)*B);y+=st)for(let x=bx*B;x<Math.min(w,(bx+1)*B);x+=st){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h){e+=60;continue;}e+=Math.abs(C[y*w+x]-A[Y*w+X]);if(e>=best)return;}if(e<best){best=e;mx=dx;my=dy;}};
     cost(0,0);const S=Math.max(1,Math.round(range/3));for(let dy=-range;dy<=range;dy+=S)for(let dx=-range;dx<=range;dx+=S)cost(dx,dy);const cx=mx,cy=my;if(S>1)for(let dy=-S+1;dy<S;dy++)for(let dx=-S+1;dx<S;dx++)cost(cx+dx,cy+dy);mv[(by*nx+bx)*2]=mx;mv[(by*nx+bx)*2+1]=my;}
   return {mv,B,nx};}
- function warp(p,m,k){const w=p.width,h=p.height,o=new Uint8Array(p.bytes.length),a=p.bytes;for(let y=0,i=0;y<h;y++){const by=Math.floor(y/m.B);for(let x=0;x<w;x++,i+=3){const q=(by*m.nx+Math.floor(x/m.B))*2,j=(clamp(y+Math.round(m.mv[q+1]*k),0,h-1)*w+clamp(x+Math.round(m.mv[q]*k),0,w-1))*3;o[i]=a[j];o[i+1]=a[j+1];o[i+2]=a[j+2];}}return {...p,bytes:o};}
+ function warp(p,m,k){const w=p.width,h=p.height,o=new Uint8Array(p.bytes.length),a=p.bytes;for(let y=0,i=0;y<h;y++)for(let x=0,q=Math.floor(y/m.B)*m.nx*2;x<w;q+=2){const gx=Math.round(m.mv[q]*k),r=clamp(y+Math.round(m.mv[q+1]*k),0,h-1)*w;for(const e=Math.min(w,x+m.B);x<e;x++,i+=3){const u=x+gx,j=(r+(u<0?0:u>=w?w-1:u))*3;o[i]=a[j];o[i+1]=a[j+1];o[i+2]=a[j+2];}}return {...p,bytes:o};}
  function video(n,A,B,cell,wires){const d=n.p.d||{},N=Math.round(d.passes??0);if(!B||!N)return A.pkt;const p=toRGB(A.pkt,n.id),b=resize(toRGB(B.pkt,n.id),p.width,p.height),osc=wires.find(a=>a.port==='motion'),a0=thin(p,cell),m=motion(a0,thin(b,cell),Math.round(a0.width/18));
   return passes(p,cell,x=>{for(let i=0;i<N;i++)x=warp(x,m,(d.pull??100)/100*(osc?1+osc.at(i/Math.max(1,N-1))*2:1));return x;});}
 
@@ -135,10 +140,10 @@ const Engine=(function(){
   return acc;}
 
  /* {ok, rgb: the finished picture, out: the same as it left the last part, perhaps still a file}, or what went wrong */
- async function run(g,ctx){ctx={...ctx,once:new Map()};let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}
+ async function run(g,ctx){ctx={...ctx,once:new Map()};turn++;still=!(ctx.frames>1);let out;try{const o=g.nodes.find(n=>n.type==='out');const v=await visit(g,o.id,ctx,[],0);out=v.pkt;return {ok:true,rgb:pixels(v,edgeTo(g,o.id,0).from),out};}
   catch(e){if(e.stopped)throw e;const r={ok:false,kind:e instanceof Bad?e.kind:'error',msg:String(e.message||e),node:e.node,out};
    /* a file nobody can read any more: last is the same picture as it was before, at the last part where it could be read */
    if(r.kind==='decode'){let id=g.nodes.find(n=>n.type==='out').id;for(let i=0;i<200&&!r.last;i++){const f=edgeTo(g,id,0);if(!f)break;id=f.from;try{const v=await visit(g,id,ctx,[],0);if(!r.out&&v.pkt.kind==='file')r.out=v.pkt;r.last=pixels(v,id);}catch(x){if(x.stopped)throw x;}if(g.nodes.find(n=>n.id===id).type==='in')break;}}
    return r;}}
- return {run,encode,toRGB,converter,edgeTo,RANK,memo,limit};
+ return {run,encode,toRGB,pixels,converter,edgeTo,RANK,memo,limit};
 })();

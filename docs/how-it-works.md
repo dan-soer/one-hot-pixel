@@ -1,6 +1,6 @@
 # How it works
 
-For everybody who wants to change One Hot Pixel. The [README](../README.md) says what it is, `Help > Manual` in the app how to use it.
+For everybody who wants to change One Hot Pixel. The [README](../README.md) says what it is, the manual in the app (`One Hot Pixel > About`) how to use it.
 
 ## Commands
 
@@ -24,7 +24,7 @@ For everybody who wants to change One Hot Pixel. The [README](../README.md) says
 
 ## Fonts
 
-Kode Mono for labels, Schibsted Grotesk for text, JetBrains Mono for numbers. All three are under the SIL Open Font License, their licences lie beside them in `ui/fonts/` and go into the app.
+Kode Mono for labels, Schibsted Grotesk for text, JetBrains Mono for numbers. All three are under the SIL Open Font License, their licences lie beside them in `ui/fonts/` and go into the app. The files are packed as woff2. In Kode Mono the axes for width and roundness were taken out, because the app only uses the weight; no letter looks different.
 
 ## The first name
 
@@ -32,7 +32,7 @@ The app was called databand2001.00. Projects ending in `.databand` still open an
 
 ## Glass
 
-`View > Appearance > Glass Workbench` lets the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
+`One Hot Pixel > Appearance > Glass Workbench` lets the blurred desktop show through the empty background. The page only leaves that background out (`data-glass` in `style.css`), the blur is a view of the Mac behind it (`pane` in `main.swift`). Parts, drawers, bar and picture stay solid. With Reduce transparency in System Settings nothing shows through.
 
 ## Projects and devices
 
@@ -42,7 +42,7 @@ Unsaved work is written every 1.5 seconds to `~/Library/Application Support/One 
 
 ## Keyboard
 
-Tab goes over the parts, the open drawer, the buttons of the bar and, inside a part, its controls. Enter does what a click does, the arrow keys turn (with Shift ten times as fast), Delete repairs. Scratching, heating and plugging wires in elsewhere need the pointer.
+Tab goes over the parts, the open drawer, the buttons of the bar and, inside a part, its controls. Enter does what a click does, Delete repairs. Turning dials, scratching, heating and plugging wires in elsewhere need the pointer.
 
 ## Exporting
 

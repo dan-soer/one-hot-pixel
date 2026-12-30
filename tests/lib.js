@@ -4,7 +4,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),idle=async()=>{await wait(150);f
 const M=(type,x,y)=>Mac.send({do:'mouse',type,x,y}),click=async(x,y)=>{await M('down',x,y);await M('up',x,y);await idle();};
 const drag2=async(a,b,n=8)=>{await M('down',...a);for(let i=1;i<=n;i++){await M('drag',a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n);await wait(12);}await M('up',...b);await idle();};
 const el=q=>document.querySelector(q),mid=e=>{const r=(typeof e==='string'?el(e):e).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];},tap=e=>click(...mid(e));
-const key=(k,o={})=>Mac.send({do:'key',key:k,...o}).then(idle),shot=name=>Mac.send({do:'shot',name}),n=()=>DB.V.list.length;
+const key=(k,o={})=>Mac.send({do:'key',key:k,...o}).then(idle),shot=name=>Mac.send({do:'shot',name}),cmd=async c=>{fromMac(c,{});await idle();},n=()=>DB.V.list.length;
 const at=t=>S.nodes.find(k=>k.type===t),part=t=>el(`#parts [data-id="${at(t).id}"]`),btn=l=>el(`#line [aria-label="${l}"]`);
 const area=()=>{const r=el('#parts .open .areahit').getBoundingClientRect();return (u,v)=>[r.x+u*r.width,r.y+v*r.height];};
 const right=async(e,x,y)=>{const t=typeof e==='string'?el(e):e,[a,b]=x===undefined?mid(t):[x,y],v=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:a,clientY:b});t.dispatchEvent(v);await wait(30);return v.defaultPrevented;},menuOf=()=>$('menu').hidden?[]:[...document.querySelectorAll('#menu button')].map(b=>b.querySelector('span').firstChild.textContent),choose=async t=>{const b=[...document.querySelectorAll('#menu button')].find(b=>b.querySelector('span').firstChild.textContent===t);if(b)b.click();await idle();return !!b;};

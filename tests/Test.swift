@@ -70,7 +70,8 @@ enum Test {
         case "exists": reply(FileManager.default.fileExists(atPath: saveTo!.appendingPathComponent(q["name"] as! String).path), nil); return true
         case "move": try? FileManager.default.moveItem(at: saveTo!.appendingPathComponent(q["name"] as! String), to: saveTo!.appendingPathComponent(q["to"] as! String))
         case "finder": h.application(NSApp, open: Test.files ?? [])
-        case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.flatMap { [$0] + ($0.submenu?.items ?? []) }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0)] as [Any] }, nil); return true
+        case "bar": reply(NSApp.mainMenu!.items.map { $0.submenu!.title }, nil); return true
+        case "menus": reply(NSApp.mainMenu!.items.flatMap { $0.submenu!.items }.flatMap { [$0] + ($0.submenu?.items ?? []) }.filter { $0.representedObject != nil }.map { [$0.title, h.validateMenuItem($0), $0.isHidden] as [Any] }, nil); return true
         case "shot":
             h.web.takeSnapshot(with: nil) { im, _ in
                 if let t = im?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) {

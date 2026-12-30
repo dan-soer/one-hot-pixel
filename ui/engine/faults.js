@@ -12,6 +12,7 @@ const Faults=(function(){
  function wires(p,q){const R=q.routes||[0,1,2,4],cut=q.cut||[];if(R.every((v,i)=>v===[0,1,2,4][i])&&!cut.some(Boolean)&&!(q.wires||[]).length)return p;
   const w=p.width,h=p.height,n=w*h,a=p.bytes,o=new Uint8Array(n*3),sig=(i,s)=>s===3?(i%2?255:0):s===4?(i&255):a[i*3+s];
   const clk=tap(q,'clock',n),rd=tap(q,'readout',n*3),chg=tap(q,'charge',n),W=['wireR','wireG','wireB'].map(k=>tap(q,k,n)),row=cut[3]?null:tap(q,'wireADDR',n);
+  if(!cut[3]&&R[3]===4&&!(q.wires||[]).length){for(let c=0;c<3;c++){const s=R[c];if(cut[c])continue;if(s<3)for(let i=c,j=s,e=n*3;i<e;i+=3,j+=3)o[i]=a[j];else for(let i=0;i<n;i++)o[i*3+c]=sig(i,s);}return {...p,bytes:o};}
   for(let i=0;i<n;i++){let ad=i;if(cut[3])ad=0;else if(R[3]===3)ad=mod(i*2,n);else if(R[3]!==4)ad=mod(i+sig(i,R[3])-128,n);
    if(clk)ad=mod(ad+Math.round(clk[i]*w*.12),n);if(row)ad=mod(ad+Math.round(row[i]*h*.25)*w,n);const e=chg?chg[i]*66:0;
    for(let c=0;c<3;c++){let v=cut[c]?0:sig(ad,R[c]);const m=W[c];if(m)v*=1+m[i];o[i*3+c]=m||rd||chg?b8(v+(rd?rd[i*3+c]*100:0)+e):v;}}
@@ -87,14 +88,14 @@ const Faults=(function(){
   return {...p,bytes:o};}
 
  // ---------- picture
+ const blocks=(a,o,w,h,c,blk)=>{for(let y=0,j=c;y<h;y++){const R=Math.floor(y/blk)*blk*w;for(let x=0;x<w;x++,j+=3)o[j]=a[(R+x-x%blk)*3+c];}};
+ const weigh=(a,o,c,[A,B,C],sm,tone)=>{for(let j=0,n=a.length;j<n;j+=3){const v=A[a[j]]+B[a[j+1]]+C[a[j+2]];o[j+c]=tone[b8(sm?v+sm[j]*55:v)];}};
+ const pull=(a,o,w,h,c,off,sm,tone)=>{for(let y=0,j=0;y<h;y++){const ny=clamp(y+(c===2?off:0),0,h-1)*w;for(let x=0;x<w;x++,j+=3){let v=a[j+c];if(off)v=(v+a[(ny+clamp(x+(c===1?-off:off),0,w-1))*3+(c+(x+y)%2)%3])/2;o[j+c]=tone[b8(sm?v+sm[j]*55:v)];}}};
  function processor(p,q){const F=q.faults||{},mat=q.matrix||[],has=v=>v!==undefined&&v!==null;if(!any(F)&&!mat.some(has)&&!(q.wires||[]).length)return p;
   const a=p.bytes,o=new Uint8Array(a.length),w=p.width,h=p.height,seed=q.seed|0,sm=tap(q,'color',a.length);
   const tone=Uint8Array.from({length:256},(_,v)=>F.tone&&hash(seed+v*173)<Math.min(.65,F.tone*.1)?b8(v+(hash(seed+v*17)-.5)*100):v),blk=F.chroma?1+Math.min(8,F.chroma*2):0;
   for(let c=0;c<3;c++){const off=F.demosaic?1+Math.floor(hash(seed+c*73)*Math.min(8,F.demosaic*2)):0,M=[0,1,2].some(k=>has(mat[c*3+k]))?[0,1,2].map(k=>mat[c*3+k]??(c===k?100:0)):null;
-   for(let y=0,j=0;y<h;y++){const R=blk?Math.floor(y/blk)*blk*w:0,ny=clamp(y+(c===2?off:0),0,h-1)*w;for(let x=0;x<w;x++,j+=3){
-    if(blk&&c!==1){o[j+c]=a[(R+x-x%blk)*3+c];continue;}
-    let v=a[j+c];if(M)v=a[j]*M[0]/100+a[j+1]*M[1]/100+a[j+2]*M[2]/100;else if(off)v=(v+a[(ny+clamp(x+(c===1?-off:off),0,w-1))*3+(c+(x+y)%2)%3])/2;
-    o[j+c]=tone[b8(sm?v+sm[j]*55:v)];}}}
+   if(blk&&c!==1)blocks(a,o,w,h,c,blk);else if(M)weigh(a,o,c,M.map(m=>Float64Array.from({length:256},(_,v)=>v*m/100)),sm,tone);else pull(a,o,w,h,c,off,sm,tone);}
   return {...p,bytes:o};}
 
  // ---------- file. scale: how many times more bytes a row in the file of a larger sensor takes. Its pages and blocks grow with it
@@ -156,8 +157,9 @@ const Faults=(function(){
 
  // ---------- data
  function mixer(p,q,other){const a=p.bytes,b=other.bytes,m=b.length,o=new Uint8Array(a.length),mix=clamp((q.mix??50)/100,0,1),mode=q.mode||0,blk=Math.max(1,Math.round(p.width*3*(q.block??8)));
-  for(let i=0;i<a.length;i++){const v=b[i%m];o[i]=mode===1?a[i]^(Math.round(v*mix)&255):mode===2?Math.floor(i/blk)%2?b8(a[i]*(1-mix)+v*mix):a[i]:mode===3?hash(i+1)<mix?v:a[i]:b8(a[i]*(1-mix)+v*mix);}return {...p,bytes:o};}
- function feedback(p,q){const x=p.bytes,n=x.length,k=Math.max(1,Math.round(q.passes??4)),s=Math.round(p.width*(q.shift??3)/100)*3+p.width*6,m=q.mix??45,dry=1-m/100;let a=x;for(let i=1;i<=k;i++){const o=new Uint8Array(n);for(let j=0,l=s%n;j<n;j++){o[j]=x[j]*dry+a[l]*m/100;if(++l===n)l=0;}a=o;}return {...p,bytes:a};}
+  if(mode===3){const M=table(q,'mask',()=>Uint8Array.from({length:a.length},(_,i)=>hash(i+1)<mix?1:0));for(let i=0;i<a.length;i++)o[i]=M[i]?b[i%m]:a[i];}else for(let i=0;i<a.length;i++){const v=b[i%m];o[i]=mode===1?a[i]^(Math.round(v*mix)&255):mode===2?Math.floor(i/blk)%2?b8(a[i]*(1-mix)+v*mix):a[i]:b8(a[i]*(1-mix)+v*mix);}return {...p,bytes:o};}
+ function feedback(p,q){const x=p.bytes,n=x.length,k=Math.max(1,Math.round(q.passes??4)),s=Math.round(p.width*(q.shift??3)/100)*3+p.width*6,m=q.mix??45,dry=1-m/100;const T=new Uint8Array(65536);for(let u=0,i=0;u<256;u++)for(let v=0;v<256;v++)T[i++]=u*dry+v*m/100;let a=x;for(let i=1;i<=k;i++){const o=new Uint8Array(n);mixed(x,a,o,T,s%n);a=o;}return {...p,bytes:a};}
+ function mixed(x,a,o,T,l){for(let j=0,n=x.length;j<n;j++){o[j]=T[x[j]<<8|a[l]];if(++l===n)l=0;}}
  function hex(p,q){const o=new Uint8Array(p.bytes),n=o.length;for(const h of q.patches||[]){const at=Math.min(n-1,Math.floor(h.x*n));for(let i=0;i<(h.n||1)&&at+i<n;i++)o[at+i]=h.v;}return {...p,bytes:o};}
  return {any,spot,wires,wells,clock,adc,bus,flaky,buffer,processor,flash,power,controller,fat,sound,format,mixer,feedback,hex};
 })();

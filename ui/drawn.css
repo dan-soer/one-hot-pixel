@@ -7,7 +7,7 @@
 .dr.sm .yl{stroke-width:clamp(.8px,calc(2px*var(--z,1)),2px)}.art .dr.sm .b,.art .dr.sm .s,.art .dr.sm .l,.art .dr.sm .dl{stroke-width:clamp(.45px,calc(.95px*var(--z,1)),1.1px)}.item .art .dr.sm .b,.item .art .dr.sm .s,.item .art .dr.sm .l,.item .art .dr.sm .dl{stroke-width:.8px}.item .art .dr.sm .yl{stroke-width:1.5px}.item .art .dr.sm .i,.item .art .dr.sm .yd,.item .art .dr.sm .sh{stroke:none}
 /* what can be used answers the pointer with a bolder line */
 .dr .pad0,.dr .hot:hover>.pad0{fill:transparent}.dr .hot:hover>.s,.dr .hot:hover>.b,.dr .hot:hover>.y{stroke-width:2.2px}.dr .grip{fill:transparent;stroke:none}.dr .grip:hover{stroke:var(--k);stroke-width:2.2px}.dr .read:hover .t{text-decoration:underline}
-.board .dr .hot:focus-visible{outline:none;stroke:none}.board .dr .hot:focus-visible>.s,.board .dr .hot:focus-visible>.b,.board .dr .hot:focus-visible>.y{stroke:var(--y);stroke-width:2.6px}.board .dr .grip:focus-visible{stroke:var(--y);stroke-width:2.6px}.board .dr g.hot:focus-visible>rect.pad0:first-child{stroke:none}
+
 .dr .idle{opacity:.4}.dr .num.re>.s{stroke-width:1.8px}.dr .stick{stroke:none}.dr .past{opacity:.35}.dr .read.re .t{text-decoration:underline}.dr .film .a-well{fill:var(--w)}
 /* broken pieces, see cracks.js */
 .ck-edge{fill:none;stroke:var(--k);stroke-width:1.1px;stroke-linejoin:round}.ck-raw{fill:none;stroke:var(--r);stroke-width:1.8px;stroke-linejoin:round;stroke-linecap:round}.ck-empty{fill:var(--k);stroke:var(--k);stroke-width:1.1px}
