@@ -36,7 +36,7 @@ const Folder=(function(){
  let list=[],wait=new Map();
  const entry=id=>list.find(k=>k.id===id);let n=0;
  async function need(id){const m=media.find(k=>k.id===id);if(m){media.splice(media.indexOf(m),1);media.push(m);return m;}if(wait.has(id))return wait.get(id);const e=known.get(id);if(!e)return null;
-  const p=(async()=>{const m=Scene.item({...await (e.clip?Render.clip(e):Render.open(await e.get())),id:e.id,name:e.name});media.push(m);const keep=new Set([S.file,id,after(S.file)[0],...Render.seconds(S.nodes)]);for(let i=0;media.length>10&&i<media.length;)if(!keep.has(media[i].id)&&known.has(media[i].id))media.splice(i,1);else i++;return m;})();
+  const p=(async()=>{const m=Scene.item({...await (e.clip?Render.clip(e):Render.open(await e.get())),id:e.id,name:e.name});media.push(m);const keep=new Set([id,...(S?[S.file,after(S.file)[0],...Render.seconds(S.nodes)]:[])]);for(let i=0;media.length>10&&i<media.length;)if(!keep.has(media[i].id)&&known.has(media[i].id))media.splice(i,1);else i++;return m;})();
   wait.set(id,p);try{const m=await p;e.bad=false;return m;}catch(x){e.bad=true;throw x;}finally{wait.delete(id);}}
  /* the others, beginning with the one after this picture. The clip that comes with the app is no partner for a picture */
  const after=(id,l=list)=>{const i=l.findIndex(e=>e.id===id);return [...l.slice(i+1),...l.slice(0,Math.max(0,i))].filter(e=>e.id!==id&&!e.bad&&!(e.gen&&e.frames>1)).map(e=>e.id);};
@@ -46,11 +46,12 @@ const Folder=(function(){
  const lock=ids=>{const l=new Set(ids);locks.add(l);return ()=>locks.delete(l);};
  /* returns what puts everything back as it is now */
  const mark=()=>{const k=[...known],m=media.slice(),l=list;return ()=>{known.clear();k.forEach(([i,e])=>known.set(i,e));media.splice(0,media.length,...m);list=l;};};
- const make=f=>{const e={id:'f'+(++n),name:f.name,size:f.size,src:f.src,dir:f.dir,get:f.get||(async()=>f)};if(f.clip){e.clip=1;e.cuts=f.cuts;/* a clip needs a file of its own on the Mac */let p=null;e.link=()=>e.src?Promise.resolve(e.src):p||(p=f.link().then(s=>{p=null;return e.src=s;}));}known.set(e.id,e);return e;};
- /* a picture as a file to keep: its bytes are in memory, in a file, or it is one the app draws itself */
- const item=id=>{const m=media.find(k=>k.id===id),e=known.get(id);if(m&&m.gen)return {id,name:m.name,gen:true};if(!e)return null;return {id,name:e.name,size:e.size,src:e.src,...(e.clip?{clip:1,cuts:e.cuts,link:e.link}:{}),get:async()=>m&&m.file||e.get()};};
+ const make=f=>{const e={id:'f'+(++n),name:f.name,size:f.size,src:f.src,dir:f.dir,get:f.get||(async()=>f)};/* one that comes with the app */if(f.gen){e.gen=1;e.frames=f.frames||1;}if(f.clip){e.clip=1;e.cuts=f.cuts;/* a clip needs a file of its own on the Mac */let p=null;e.link=()=>e.src?Promise.resolve(e.src):p||(p=f.link().then(s=>{p=null;return e.src=s;}));}known.set(e.id,e);return e;};
+ /* a picture as a file to keep: its bytes are in memory, in a file, or it is one that comes with the app */
+ const samples=()=>[...['001_wave','002_stairs','003_peach','004_cat','005_gulls'].map(n=>({name:n+'.jpg'})),{name:'waves.mov',clip:1,frames:648,cuts:[324],link:()=>Mac.send({do:'sample'})}].map(f=>make({...f,gen:1,get:async()=>{const r=await fetch('samples/'+f.name);if(!r.ok)throw Error('“'+f.name+'” could not be read.');return new File([await r.arrayBuffer()],f.name);}}));
+ const item=id=>{const m=media.find(k=>k.id===id),e=known.get(id);if((e||m||{}).gen)return {id,name:(e||m).name,gen:true};if(!e)return null;return {id,name:e.name,size:e.size,src:e.src,...(e.clip?{clip:1,cuts:e.cuts,link:e.link}:{}),get:async()=>m&&m.file||e.get()};};
  const own=items=>{list=items;items.forEach(m=>{if(!known.has(m.id)&&!media.includes(m))media.push(m);});};
  /* another project: only its pictures stay */
- const swap=(items,all)=>{const keep=new Set([...items,...all].map(e=>e.id).concat(...[...locks].map(l=>[...l])));for(const id of [...known.keys()])if(!keep.has(id))known.delete(id);for(let i=media.length;i--;)if(!keep.has(media[i].id)&&!media[i].gen)media.splice(i,1);own(items);};
- return {need,after,order,entry,make,item,lock,mark,swap,own,get list(){return list;}};
+ const swap=(items,all)=>{const keep=new Set([...items,...all].map(e=>e.id).concat(...[...locks].map(l=>[...l])));for(const id of [...known.keys()])if(!keep.has(id)&&!known.get(id).gen)known.delete(id);for(let i=media.length;i--;)if(!keep.has(media[i].id)&&!media[i].gen)media.splice(i,1);own(items);};
+ return {need,after,order,entry,make,samples,item,lock,mark,swap,own,get list(){return list;}};
 })();

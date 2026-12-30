@@ -6,6 +6,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Added
 
+- Five photos and a clip of 27 seconds come with the app, in place of the drawn test pictures. Projects made with those still open
 - A short introduction of five pages, the last one with all shortcuts. It opens the first time the app starts, later with the ? button
 - `Delete` for a variant, with a right click. Undo brings it back
 - `Save Changes` for a device you opened up and changed. The old one goes to the Trash
@@ -23,7 +24,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Changed
 
-- The app is a third smaller, and large pictures and clip exports take less memory. It looks and works the same
+- The app itself is a third smaller, and large pictures and clip exports take less memory
 - New drawings for the devices. In the save window one click brings a new one, a right click or Delete goes back. Devices you already have get a new look, always the same one, and work as before
 - Parts that work with a second picture take the next one of the folder
 - 16 parts instead of 24, all newly drawn. The Data bus also does the work of the Mainboard: pull the middle of a line, and its bit arrives later. The Delay has a Wobble dial that does what the Flanger did, and the Flash memory has the address pins of the Controller

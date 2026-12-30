@@ -17,11 +17,11 @@ files() { export DB_SUPPORT=$out/files1/support; one files1; b=$(grep '^CRASH' "
   # Night keeps the ending projects had under the first name: such a file has to open and be saved in its place
   { cat tests/lib.js; echo "const BEFORE=\`$b\`;"; cat tests/files2.js; } > "$out/files2.js"; one files2 "$out/files1/Night.databand" "$out/files2.js"; one files3
   # the window closed by itself: the project has to be there, and nothing may be left to bring back
-  [[ -s $out/files3/001_dusk.ohp && ! -e $DB_SUPPORT/Recovery/work.json ]] && ! grep -q FAIL "$out/files3/log.txt" || echo "FAIL  Save while closing" > "$out/files3/log.txt"; }
+  [[ -s $out/files3/001_wave.ohp && ! -e $DB_SUPPORT/Recovery/work.json ]] && ! grep -q FAIL "$out/files3/log.txt" || echo "FAIL  Save while closing" > "$out/files3/log.txt"; }
 clips() { export DB_SUPPORT=$out/clips1/support; one clips1; one clips2; }
 again() { export DB_SUPPORT=$out/files4/support DB_ANSWER=drop; one files4; touch "$DB_SUPPORT/tried"; one files5; }
 # JOBS says how many windows may run at the same time; a small Mac, such as the ones at GitHub, needs fewer
 zmodload zsh/parameter; go() { while (( ${#jobstates} >= ${JOBS:-20} )); do sleep .2; done; "$@" & }
 first() { export DB_INTRO=1; one intro; }
-go files; go again; go first; go clips; go one safe; go one ui; go one controls; go one look; go one dials; go one mac; go one devices; go one engine "$out/in/photo.jpg"; go one series "$out/in/Mixed"; go one film; go one film2; go one rewire; go one keys; go one points; go one right; go one hand; go one cut "$out/in/photo.jpg"; go one drawn; go one screens; wait
-cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,points,right,hand,cut,drawn,screens,files1,files2,files3,files4,files5,safe,clips1,clips2,intro}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,points,right,hand,cut,drawn,screens,files1,files2,files3,files4,files5,safe,clips1,clips2,intro}/log.txt | grep -c 'ALL PASSED') == 27 ]]
+go files; go again; go first; go clips; go one safe; go one ui; go one controls; go one look; go one dials; go one mac; go one devices; go one engine "$out/in/photo.jpg"; go one series "$out/in/Mixed"; go one film; go one film2; go one rewire; go one keys; go one points; go one right; go one hand; go one cut "$out/in/photo.jpg"; go one drawn; go one screens; go one samples; wait
+cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,points,right,hand,cut,drawn,screens,samples,files1,files2,files3,files4,files5,safe,clips1,clips2,intro}/log.txt; [[ $(cat "$out"/{ui,controls,look,dials,mac,devices,engine,series,film,film2,rewire,keys,points,right,hand,cut,drawn,screens,samples,files1,files2,files3,files4,files5,safe,clips1,clips2,intro}/log.txt | grep -c 'ALL PASSED') == 28 ]]

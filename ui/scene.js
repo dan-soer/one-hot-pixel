@@ -1,4 +1,4 @@
-/* The pictures that go into the camera: opened ones, and the generated test pictures. No third-party images. */
+/* The pictures that go into the camera: opened ones, the samples, and the ones the first versions drew themselves */
 const Scene=(function(){
  const H=Bytes.hash;
  function grain(c,amt,seed){const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let i=0;i<d.length;i+=4){const n=(H(i*7+seed)-.5)*amt;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}x.putImageData(im,0,0);}
@@ -58,6 +58,7 @@ const Scene=(function(){
    last={k,p};return p;};
   return m;}
  const photo=(name,...gen)=>item({name,gen,W0:900,H0:600});
+ /* The pictures of the first versions, drawn by the app. They are no longer in the folder, but projects made with them still open */
  const series=()=>[['001_dusk.jpg','harbour',.12,'dusk'],['002_noon.jpg','harbour',.45,'noon'],['003_garden.jpg','garden',.2],['004_night.jpg','harbour',.7,'night'],['005_garden.jpg','garden',.75]].map(l=>photo(...l));
  const clip=()=>item({name:'harbour-garden.mov',kind:'clip',gen:['film'],W0:900,H0:600,frames:48,fps:12,step:[1,12],cuts:[24]});
  /* opens a file: its size and the small copy */

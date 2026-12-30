@@ -1,6 +1,6 @@
 // The way through the app: lean in, damage, variants, cables, devices, files, export.
 await idle();
-ok(location.href==='databand://app/index.html'&&result.ok&&$('pic').width===900,'app starts and shows a picture');
+ok(location.href==='databand://app/index.html'&&result.ok&&$('pic').width===curMedia().w&&curMedia().name==='001_wave.jpg','app starts and shows a picture');
 ok(n()===1&&S.nodes.length===8,'a camera stands on the bench');
 const px=()=>sum($('pic').getContext('2d').getImageData(0,0,300,300).data),p0=px(),first=$('pic').getContext('2d').getImageData(0,0,300,300).data;
 await tap(part('sensor'));ok(ui.open===at('sensor').id,'click leans in');

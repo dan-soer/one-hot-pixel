@@ -525,6 +525,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemV
         case "cuts":
             guard let f = films[q["id"] as? String ?? ""] else { reply([Int](), nil); return }
             DispatchQueue.global(qos: .userInitiated).async { let c = f.cuts(); DispatchQueue.main.async { reply(c, nil) } }
+        case "sample":                                 // the clip that comes with the app
+            let id = UUID().uuidString; readable[id] = ui.appendingPathComponent("samples/waves.mov"); reply(id, nil)
         case "carve":                                  // a clip out of a project, because only a file of its own can be played
             guard let f = opened[q["id"] as? String ?? ""], let at = q["at"] as? Int, let n = q["size"] as? Int, let name = q["name"] as? String else { reply(NSNull(), nil); return }
             DispatchQueue.global(qos: .userInitiated).async {

@@ -1,6 +1,8 @@
 /* The workbench on the left and the picture on the right: everything you see, and the hands on it.
    The picture itself is worked out in worker.js, the parts are drawn by parts.js, open.js and damage.js. */
-(function(){
+(async function(){
+/* five pictures and a clip come with the app. The first one is read before anything else, so there always is a picture */
+const demo=Folder.samples(),drawn=[...Scene.series(),Scene.clip()];await Folder.need(demo[0].id);media.push(...drawn);Folder.own(demo);
 const G=[30,20],W=120,Hh=80,bench=$('bench'),world=$('world'),NS='http://www.w3.org/2000/svg';
 let cam={x:0,y:0,z:1},shelf=null,undoL=[],redoL=[],last='',enter='',V={list:[],cur:null},devs=[],stages={},live=null,space=false,left=null,wipe=.5,dmgT=7,pz={z:1,x:0,y:0},side=null,th=0,alt=false;
 const J=()=>JSON.stringify(S),root=document.documentElement,el=(t,h)=>{const e=document.createElement(t);if(h!=null)e.innerHTML=h;return e;};
@@ -689,7 +691,7 @@ const report=()=>{Mac.state({edited:Project.edited(),saving:Project.busy,undo:un
 addEventListener('focusin',()=>report());addEventListener('focusout',()=>setTimeout(report));
 function about(){const m=$('modal');m.hidden=false;m.innerHTML=`<div class="box abt"><div class="flm">${Flame.still}</div><div class="dzt"><div class="dz"></div><h2 style="margin:0">One Hot Pixel</h2><div class="dz"></div></div><p>Build your own little digital camera, and break it. Every fault changes the real bytes of your picture.</p><p>Created by faroschaefer and dan.soer, with the help of Claude.</p>${window.startVersion?`<p>Version ${esc(window.startVersion)}</p>`:''}<button class="tea"><span aria-hidden="true">☕</span> Buy me a coffee</button><div class="row"><button class="bt man">Manual</button><span class="gap"></span><button class="bt main">Close</button></div></div>`;const q=k=>m.querySelector(k);q('.main').onclick=()=>m.hidden=true;q('.bt.man').onclick=()=>Manual.show();q('.tea').onclick=()=>Mac.send({do:'coffee'});}
 $('modal').addEventListener('pointerdown',e=>{/* a click beside it must not throw away what was typed */if(e.target===$('modal')&&!$('modal').querySelector('.dvb'))$('modal').hidden=true;});
-$('help').innerHTML=SYM.help;const intro=()=>{Mac.send({do:'introduced'});Intro.show(demo[0].id,shown,()=>Manual.show());};$('help').onclick=intro;tipOn($('help'),()=>['Introduction','Five short pages: how this works, and all shortcuts.']);
+$('help').innerHTML=SYM.help;const intro=()=>{Mac.send({do:'introduced'});/* the stairs: on straight edges you see best what bends */Intro.show(demo[1].id,shown,()=>Manual.show());};$('help').onclick=intro;tipOn($('help'),()=>['Introduction','Five short pages: how this works, and all shortcuts.']);
 
 /* ---------- keys */
 /* Tab walks over the parts and, inside one, over its controls. Enter does what a click does. Drawing again makes new elements, so the place is kept by its number */
@@ -710,8 +712,6 @@ $('split').addEventListener('pointerdown',e=>{const s=$('split');s.setPointerCap
 addEventListener('resize',()=>{closeMenu();measure();lines();paint();if(ui.open){const o=ui.open,en=enter;ui.open=null;openPart(o,true);enter=en;}else whole(1);});
 
 /* ---------- a camera to begin with, and a drawer of monsters */
-/* five pictures and a clip come with the app */
-const demo=[...Scene.series(),Scene.clip()];Folder.own(demo);
 const n0=newNode('in'),sn=newNode('sensor'),ck=newNode('clock'),ad=newNode('adc'),pr=newNode('processor'),fm=newNode('flash'),n9=newNode('out'),os=newNode('osc');n0.p.mp=0;
 sn.p.marks=[{k:'scratch',seed:4711,pts:[[.18,.62],[.26,.57],[.36,.585],[.47,.53],[.56,.545],[.66,.49]]}];os.p.d.freq=2;os.p.d.level=22;
 S={file:demo[0].id,exp:1,nodes:[n0,sn,ck,ad,pr,fm,n9,os],edges:[],patch:[{id:'c0',from:os.id,to:ck.id,port:'phase'}]};[n0,sn,ck,ad,pr,fm,n9].reduce((a,b)=>(link(a.id,b.id),b));
@@ -733,7 +733,7 @@ function lay(d){closeMenu();hideTip();tj++;sj++;fj++;flipTo=null;if(ui.open){ui.
  const top=o=>{if(Array.isArray(o))o.forEach(top);else if(o&&typeof o==='object'){const m=typeof o.id==='string'&&/^[a-z](\d+)$/.exec(o.id);if(m)uid=Math.max(uid,+m[1]+1);Object.values(o).forEach(top);}};top([d.now,...d.variants.map(v=>v.s)]);
  ui.sel.clear();undoL=[];redoL=[];last=J();pz={z:1,x:0,y:0};$('pic').style.imageRendering='';drawAll();lines();whole(1);kick();allThumbs();treeDraw();folderDraw();}
 const began={now:J(),j:V.cur.j};
-Project.start({demo,own:demo,say:toast,get:()=>({now:J(),variants:V.list,cur:V.cur.id,list:Folder.list}),put,changed:()=>report(),name:()=>curMedia().name.replace(/\.\w+$/,''),
+Project.start({demo,own:[...demo,...drawn],say:toast,get:()=>({now:J(),variants:V.list,cur:V.cur.id,list:Folder.list}),put,changed:()=>report(),name:()=>curMedia().name.replace(/\.\w+$/,''),
  sig,start:()=>({now:JSON.parse(began.now),variants:[{id:1,parent:null,name:'Start',s:JSON.parse(began.j)}],cur:1,list:demo,all:demo})}).then(()=>{loadDevices();report();/* the first time the app is opened */if(window.startIntro&&$('modal').hidden)intro();Mac.ready();});
 window.DB={inFrame,get undoN(){return undoL.length;},get cur(){return V.cur;},frameOn,get left(){return left;},set left(v){left=v;$('picB')._k='';},get stages(){return stages;},get busy(){return isBusy()||!!live;},sensorSize,get devs(){return devs;},get undoL(){return undoL;},take,exportNow,exportClip,exportBox,numbers,large,get wipe(){return wipe;},set dmgT(v){dmgT=v;maskDamage();},play,seek,get playing(){return playing;},get series(){return series;},toast,what,setAlt,showPic,partMenu,theme,closeUp,openUp,arrange,drawer,mend,get J(){return J();},bareDevice,deviceText,readDevice,get dmgT(){return dmgT;},get side(){return side;},get cut(){return Cut;},get S(){return S;},openPart,leave,view,tree,whole,kick,fold,saveDevice,chain,get V(){return V;},get cam(){return cam;},setShelf(k){shelf=k;shelfDraw();lines();},get slow(){return slow;},addPart,collapse,rowOf,shoot,flip,cleanup,putIn,done,node};
 })();
