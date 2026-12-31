@@ -23,7 +23,7 @@ await wait(300);ok(Project.kept===null,'the safety copy is gone');
 $('toast').textContent='';await Mac.send({do:'move',name:'b 2.ohp',to:'Night.databand'});await key('\uF701',{code:125,alt:true});await full();ok(edited(),'another picture in the camera is a change');await key('s',{cmd:true,code:1});ok(await said(/^Saved Night\.databand/)&&!await there('b 2.ohp')&&!edited(),'⌘S again: no question, and a renamed file is found',$('toast').textContent);
 const p2=pix(),j2=DB.J;
 /* new, and back */
-fromMac('new',{});await wait(400);await full();ok(S.file===Folder.list[0].id&&Folder.list.length===6&&n()===1&&!edited()&&!DB.undoN&&!Project.title()&&result.ok,'New Project gives the camera from the start',[Folder.list.length,n(),DB.undoN].join());
+await freshOne();await full();ok(S.file===Folder.list[0].id&&Folder.list.length===6&&n()===1&&!edited()&&!DB.undoN&&!Project.title()&&result.ok,'New Project gives the camera from the start',[Folder.list.length,n(),DB.undoN].join());
 at('clock').p.d.frequency=70;DB.done();await idle();const q0=DB.J;await Mac.send({do:'answer',text:'cancel'});fromMac('new',{});await wait(200);ok(DB.J===q0&&await Project.mayClose()===false,'Cancel keeps everything where it is, also when closing');
 await Mac.send({do:'answer',text:'drop'});await kept();ok(await Project.mayClose()===true&&Project.kept===null,'Don’t Save lets go');
 /* more work, and then the app stops without a word */

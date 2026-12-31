@@ -11,5 +11,5 @@ ok(!Folder.after(Folder.list[4].id).includes(Folder.list[5].id),'the clip is no 
  t.set(enc.encode('databand'));t.set(q,8);v.setUint32(8+q.length,1,true);v.setUint32(12+q.length,q.length,true);t.set(enc.encode('databand'),16+q.length);const f=new Blob([t]);
  ok(await Project.open({name:'Old.ohp',get:async()=>f})===true,'a project with the drawn pictures opens');await idle();await full();ok(curMedia().name==='001_dusk.jpg'&&curMedia().gen[0]==='harbour'&&result.ok,'and shows the one it was made with',curMedia().name);ok(Folder.list.map(e=>e.name).join()==='001_dusk.jpg,harbour-garden.mov','with its folder',Folder.list.map(e=>e.name).join());
  const w=JSON.parse(DB.V.list[0].j);ok(media.find(m=>m.id===w.file)?.name==='003_garden.jpg','its variant has the other one');
- fromMac('new',{});await wait(400);await full();ok(Folder.list.length===6&&curMedia().name==='001_wave.jpg'&&result.ok,'New Project brings the photos back',Folder.list.map(e=>e.name).join());}
+ await freshOne();await full();ok(Folder.list.length===6&&curMedia().name==='001_wave.jpg'&&result.ok,'New Project brings the photos back',Folder.list.map(e=>e.name).join());}
 await done();
