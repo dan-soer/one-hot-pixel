@@ -27,9 +27,13 @@ One Hot Pixel is a Mac app. You build a small digital camera on a workbench, dam
 - **Export:** PNG, MP4, ProRes, or a whole folder.
 - **Offline:** the app itself never goes online.
 
+## Get it
+
+Download the DMG from the [latest release](https://github.com/dan-soer/one-hot-pixel/releases/latest). It needs a Mac with macOS 14 or later, Apple or Intel. The app is not signed with an Apple developer account yet, so macOS warns the first time. `Read Me First.txt` in the DMG says how to open it.
+
 ## Build it
 
-There is no download yet. You need a Mac with macOS 14 or later and Xcode.
+You need a Mac with macOS 14 or later and Xcode.
 
 ```bash
 git clone https://github.com/dan-soer/one-hot-pixel.git
