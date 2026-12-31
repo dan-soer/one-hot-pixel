@@ -26,6 +26,8 @@ const Bytes=(function(){
    /* full size: no resampling, at most a few pixels at the edge fall away. Take the number of passes that loses least */
    let best=null;for(let c=Math.max(1,Math.ceil(q*.75));c<=q*1.34;c++){const w=W-W%c,h=H-H%c,cost=(1-w*h/px)*400+Math.abs(Math.log(c/q));if(!best||cost<best.cost)best={w,h,cell:c,cost};}return {w:best.w,h:best.h,cell:best.cell};}
   const k=Math.sqrt(lim/px),c=Math.max(1,Math.round(Math.sqrt(lim/REF)));return {w:Math.max(1,Math.round(W*k/c))*c,h:Math.max(1,Math.round(H*k/c))*c,cell:c};}
+ /* the same picture on a sensor with fewer pixels, res on the longer side */
+ const fewer=(w,h,cell,res)=>{const l=Math.max(w,h),c=Math.max(1,Math.round(cell*res/l)),s=v=>Math.max(1,Math.round(v*res/l/c))*c;return {w:s(w),h:s(h),cell:c};};
  function thin(p,c,px=0,py=0,into){if(c<2)return p;const w=Math.floor(p.width/c),h=Math.floor(p.height/c),a=p.bytes,o=into||new Uint8Array(w*h*3),s=c*3,row=p.width*3;for(let y=0,j=0;y<h;y++){let i=(y*c+py)*row+px*3;for(let x=0;x<w;x++,j+=3,i+=s){o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}}return {...p,bytes:o,width:w,height:h};}
  /* runs f once for every pass and puts the picture together again. f(packet, pass) also gets a way to take the same pass of
     another picture. If the first pass comes back untouched, so does the whole picture */
@@ -41,5 +43,5 @@ const Bytes=(function(){
   each(w,h,t,W,H,(i,x,y)=>{if(y>=h||x>=w)return;const n=Math.min(8,w-x);if(!same)i=((i/3/W|0)%p.height*p.width+i/3%W%p.width)*3;for(let k=0,j=(y*w+x)*3;k<n;k++,i+=3,j+=3){o[j]=a[i];o[j+1]=a[i+1];o[j+2]=a[i+2];}});return {...p,bytes:o,width:w,height:h};}
  /* every line of eight pixels: where it lies in the tiled picture, and where in the real one */
  function each(w,h,t,W,H,f){for(let y=0,i=0;y<H;y++)for(let b=0;b<W/8;b++,i+=24){const m=b/(t*t)|0,k=b%(t*t);f(i,(m*t+k%t)*8,((y>>3)*t+(k/t|0))*8+(y&7));}}
- return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,planes,raster,resize,mega,plan,thin,passes};
+ return {tiles,untile,TAU,clamp,mod,b8,hash,wave,whole,planar,planes,raster,resize,mega,plan,fewer,thin,passes};
 })();

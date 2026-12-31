@@ -58,7 +58,7 @@ Mixer, Image buffer, Video chip and File table can work with a second picture. S
 
 MP4, MOV and whatever else macOS can play. Sound is dropped, and clips above 60 frames a second are thinned to 60. Playing shows every frame, so a heavy camera runs slower the first time round. Export writes a clip as H.264 (MP4) or ProRes (MOV), both at sensor size. A frame that can no longer be read repeats the one before.
 
-The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. Fingers up is more, whichever way the Mac scrolls. All damage on it happens at that resolution; the finished picture keeps its size. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
+The video chip keeps full pictures at every change of scene and at regular distances, and only movement and corrections in between. It builds on what it plays back itself, so its rounding does not add up. The sensor has two readouts to scroll: how many pixels it has and how many pictures a second it takes. Fingers up is more, whichever way the Mac scrolls. All damage on it happens at that resolution. Behind it the camera goes on with a large picture, and the finished one is taken down to the size of the sensor, in the window and in every file. Where cables from two sensors meet, the finer one counts. Clips inside a project are unpacked to `Clips` in the Application Support folder and cleaned up at the next start.
 
 ## Large pictures
 

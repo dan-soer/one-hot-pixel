@@ -24,6 +24,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the n
 
 ### Changed
 
+- The finished picture and every exported file have the resolution of the sensor. Before, a lower resolution only made the picture coarser. This also goes for older projects
 - The app itself is a third smaller, and large pictures and clip exports take less memory
 - New drawings for the devices. In the save window one click brings a new one, a right click or Delete goes back. Devices you already have get a new look, always the same one, and work as before
 - Parts that work with a second picture take the next one of the folder

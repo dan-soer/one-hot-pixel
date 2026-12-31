@@ -73,7 +73,7 @@ const Engine=(function(){
     /* fewer pictures a second: each one stays until the next is taken */
     const fps=ctx.fps||12,f=ctx.frame||0;if(ctx.frames>1&&q.fps<fps){const k=Math.min(f,Math.ceil(Math.floor(f*q.fps/fps+1e-6)*fps/q.fps-1e-6));if(k!==f)p=pixels(await feed(g,n,0,{...ctx,frame:k,stages:null},seen,depth),n.id);}
     /* fewer pixels: all damage happens on the small sensor, so it is as coarse as the picture */
-    const W0=p.width,H0=p.height,long=Math.max(W0,H0);if(q.res<long){const c=Math.max(1,Math.round(cell*q.res/long)),s=v=>Math.max(1,Math.round(v*q.res/long/c))*c;return resize(await apply(g,{...n,p:{...q,res:undefined,fps:undefined}},{key:A.key+'small'+q.res+'/'+f,pkt:resize(p,s(W0),s(H0))},B,{...ctx,cell:c},seen,depth),W0,H0);}
+    const W0=p.width,H0=p.height,long=Math.max(W0,H0);if(q.res<long){const m=Bytes.fewer(W0,H0,cell,q.res);return resize(await apply(g,{...n,p:{...q,res:undefined,fps:undefined}},{key:A.key+'small'+q.res+'/'+f,pkt:resize(p,m.w,m.h)},B,{...ctx,cell:m.cell},seen,depth),W0,H0);}
     const w=q.wires||{routes:[0,1,2,4],cut:[0,0,0,0]},marks=q.marks||[],drawn=m=>m.pts;
     p=each(p,x=>F.wires(x,{routes:w.routes,cut:w.cut.map(c=>c===1),wires,keep:keepT}));
     p=F.wells(p,{faults:marks.filter(m=>m.k!=='scratch'&&!drawn(m)).map(m=>({kind:m.k,x:m.x,y:m.y,seed:m.seed})),seed},cell);
@@ -145,5 +145,10 @@ const Engine=(function(){
    /* a file nobody can read any more: last is the same picture as it was before, at the last part where it could be read */
    if(r.kind==='decode'){let id=g.nodes.find(n=>n.type==='out').id;for(let i=0;i<200&&!r.last;i++){const f=edgeTo(g,id,0);if(!f)break;id=f.from;try{const v=await visit(g,id,ctx,[],0);if(!r.out&&v.pkt.kind==='file')r.out=v.pkt;r.last=pixels(v,id);}catch(x){if(x.stopped)throw x;}if(g.nodes.find(n=>n.id===id).type==='in')break;}}
    return r;}}
- return {run,encode,toRGB,pixels,converter,edgeTo,RANK,memo,limit};
+ /* The size of the finished picture: P, or less when a sensor on its way has fewer pixels. In the camera every picture stays large, only
+    the finished one is taken down. Where cables meet, the finer picture counts. A second picture out of the folder has no say */
+ function size(g,P){const reach=(g,first)=>{const got=new Map(),go=id=>{if(got.has(id))return got.get(id);got.set(id,0);const n=g.nodes.find(k=>k.id===id);let v=n&&n.type==='in'?first:0;
+   if(n&&n.type!=='in'){for(const e of g.edges)if(e.to===id&&!e.cut&&!(e.port&&n.p.b))v=Math.max(v,go(e.from));if(n.type==='device')v=reach(n.dev,v);if(n.type==='sensor')v=Math.min(v,n.p.res||v);}got.set(id,v);return v;},o=g.nodes.find(k=>k.type==='out');return o?go(o.id):0;},r=reach(g,1e9);
+  return r&&r<Math.max(P.w,P.h)?Bytes.fewer(P.w,P.h,P.cell,r):P;}
+ return {run,size,encode,toRGB,pixels,converter,edgeTo,RANK,memo,limit};
 })();

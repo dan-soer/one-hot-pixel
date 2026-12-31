@@ -86,8 +86,8 @@ const Drawn=(function(){
    WIRES.forEach((k,i)=>{const s=W.routes[i],a=padAt(s),b=outAt(i);g[k]=[`class="bw" data-w="${i}"`,q=>p('l',`M406 ${a}C440 ${a-26} 492 ${b-26} 526 ${b}`)+q.slice(q.indexOf('<rect'),q.indexOf('<text'))+(s===WIRED[i]?t(526,b+24,DST[i]):t(546,b+24,SRC[s]+' → '+DST[i],'e')),k];
     over+=`<g data-h="src" data-i="${WIRED[i]}" class="hot" aria-label="Source ${DST[i]}. Pull it to an output">${r('pad0',392,outAt(i)-14,28,28)}</g><circle data-h="wend" data-i="${i}" class="grip wend hot" cx="526" cy="${b}" r="13" tabindex="0" role="button" aria-label="${DST[i]} out, fed by ${SRC[s]}"/>`;});
    /* how many pixels, how many pictures a second */
-   const m=sensorSize(),[v,top]=readAt(n,'res'),px=k=>Math.max(1,Math.round(m[k]*v/top)),read=(k,x,w,c,s,label)=>`<g data-h="read" data-k="${k}" data-tip="${k}" class="read hot${n.p[k]&&readAt(n,k)[0]<readAt(n,k)[1]?' re':''}" tabindex="0" role="slider" aria-label="${label}" aria-valuetext="${s}">${r('pad0',x,306,w,20)}${t(c?x+w-6:x+6,320,s,c)}</g>`;
-   over+=read('res',70,130,'',px('w')+' × '+px('h'),'Resolution')+(stills()?'':read('fps',342,80,'e',readAt(n,'fps')[0]+' fps','Frame rate'));
+   const m=sensorSize(),px=Bytes.fewer(m.w,m.h,m.cell,readAt(n,'res')[0]),read=(k,x,w,c,s,label)=>`<g data-h="read" data-k="${k}" data-tip="${k}" class="read hot${n.p[k]&&readAt(n,k)[0]<readAt(n,k)[1]?' re':''}" tabindex="0" role="slider" aria-label="${label}" aria-valuetext="${s}">${r('pad0',x,306,w,20)}${t(c?x+w-6:x+6,320,s,c)}</g>`;
+   over+=read('res',70,130,'',px.w+' × '+px.h,'Resolution')+(stills()?'':read('fps',342,80,'e',readAt(n,'fps')[0]+' fps','Frame rate'));
    return {g,over};},
   video:n=>{const still=stills(),m=v=>v?s=>s:'',g={pull:knob(n,'pull',140,281,{idle:still&&!val(n,'passes')}),residual:knob(n,'residual',300,281,{idle:still})},K=dial('video','passes'),v=val(n,'passes');
    if(!still){g.passes=g.A=g.B=null;for(let i=0;i<8;i++)g['mv'+i]=null;return {g,base:d=>d.replace(/<path class="l" d="M277 103[^>]*>/,'').replace(/<rect class="s" x="45" y="189"[^>]*>/,''),over:`<g class="film" transform="translate(18.850 14.450) scale(.934)">${filmSVG(n)}</g>`};}
